@@ -22,19 +22,20 @@ import { KIND_EFFORT } from '../agent/pace.js';
  * architecture — pay for the seconds of the thinking on a plan that may be thrown away.
  */
 export const STAGE_EFFORT = Object.freeze({
-    scanner: 'medium',
+    scanner: 'high',
     planner: 'high',
+    advisor: 'xhigh',
     architect: 'xhigh',
     director: 'high',
-    coder: 'high',
-    builder: 'high',
+    coder: 'xhigh',
+    builder: 'xhigh',
     markup: 'xhigh',
-    styler: 'high',
-    animator: 'high',
-    illustrator: 'high',
-    iconifier: 'high',
-    installer: 'high',
-    editor: 'high',
+    styler: 'xhigh',
+    animator: 'xhigh',
+    illustrator: 'xhigh',
+    iconifier: 'xhigh',
+    installer: 'xhigh',
+    editor: 'xhigh',
     reviewer: 'high',
     auditor: 'high',
     learner: 'high',
@@ -177,10 +178,10 @@ export const defaults = {
      */
     ranks: {
       roles: {
-        styler: [0],
+        styler: [0], // [1, 0],
         // Роль, что делает графику: старшая модель на работе и младшая на полировке.
         // Ремесло приходит по виду файла, а модель — по виду работы.
-        builder: [0],
+        builder: [0], // [1, 0],
         artist: [1],
         // The architect only answers: there is nothing for it to polish on the disk, so it
         // stays on the head of the ladder. Голова — это `gpt-6.2-sol`.
