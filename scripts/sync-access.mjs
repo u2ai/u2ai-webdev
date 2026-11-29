@@ -33,6 +33,15 @@ const COPIES = ['u2ai-images', 'u2ai-server', 'u2ai-measurer', 'u2ai-decomposer'
 const MODULES = ['fs.js', 'exec.js', 'index.js', 'native.js', 'paths.js', 'memory.js', 'facility.js'];
 
 /**
+ * The modules of the agent that the access depends on.
+ *
+ * The facility of the access finds the code of a declaration by its name — и для этого
+ * нужен `agent/code-span`. Модуль копируется вместе с доступом: иначе доступ в пакете
+ * без этого модуля не загрузится.
+ */
+const AGENT_MODULES = ['code-span.js'];
+
+/**
  * The header of a module: everything up to the first `import`.
  *
  * The header is the part of the file that says which modules are the users of this one,
@@ -61,6 +70,20 @@ for (const name of MODULES) {
         if (current === next) continue;
         await writeFile(target, next, 'utf8');
         console.log(`updated ${pkg}/src/access/${name}`);
+        changed += 1;
+    }
+}
+
+// The modules of the agent, that the access depends on: тело целиком, без заголовка.
+for (const name of AGENT_MODULES) {
+    const source = path.join(root, 'src', 'agent', name);
+    const original = await readFile(source, 'utf8');
+    for (const pkg of COPIES) {
+        const target = path.join(root, '..', pkg, 'src', 'agent', name);
+        const current = await readFile(target, 'utf8').catch(() => null);
+        if (current === original) continue;
+        await writeFile(target, original, 'utf8');
+        console.log(`updated ${pkg}/src/agent/${name}`);
         changed += 1;
     }
 }

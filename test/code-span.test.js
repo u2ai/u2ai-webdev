@@ -205,3 +205,46 @@ test('the program of Code Mode copies the file itself, without the code passing 
         await cleanup();
     }
 });
+
+test('the program of Code Mode finds the code by the name, and copies it byte for byte', async () => {
+    const { root, cleanup } = await scratch();
+    try {
+        const tools = createToolset({ root, config: { tools: {} } });
+        const answer = await tools.execute('code_mode', {
+            code: `
+                const found = await library.call('access.findCode', [{ name: 'renderCard' }]);
+                // The program moves the declaration into another file — through the bytes.
+                const target = await library.call('access.readFile', [{ path: 'src/card.js' }]);
+                await library.call('access.writeFile', [{ path: 'src/moved.js', content: found.text }]);
+                return { path: found.path, start: found.start };
+            `,
+            purpose: 'the program finds the code and moves it',
+        });
+        assert.match(answer, /The program ran/);
+        assert.match(answer, /src\/card\.js/);
+        // The moved code is the code of the project, byte for byte.
+        const original = SOURCE.split('\n').slice(2, 9).join('\n');
+        const moved = await readFile(path.join(root, 'src', 'moved.js'), 'utf8');
+        assert.equal(moved, original);
+    } finally {
+        await cleanup();
+    }
+});
+
+test('the program of Code Mode says when the name is not there', async () => {
+    const { root, cleanup } = await scratch();
+    try {
+        const tools = createToolset({ root, config: { tools: {} } });
+        const answer = await tools.execute('code_mode', {
+            code: `
+                const found = await library.call('access.findCode', [{ name: 'rende' }]);
+                return { ok: found.ok, error: found.error };
+            `,
+            purpose: 'the program misses',
+        });
+        assert.match(answer, /"ok": false/);
+        assert.match(answer, /not in the project/);
+    } finally {
+        await cleanup();
+    }
+});

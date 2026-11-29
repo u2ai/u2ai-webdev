@@ -87,7 +87,15 @@ export const CODE_RULES = [CORE, HTML, `#### The boundaries of the work
 - Write the code for the browser that the project supports, and for the state the interface has:
   the long text, the empty list, the slow connection, the keyboard.
 - Read the files you change first, and follow the style of the project: its naming, its module
-  format, its import order, its lint rules.`].join('\n\n');
+  format, its import order, its lint rules.
+- **Never retell the code of the project from memory.** A retelling is a different code: the
+  names drift, the body shrinks, the details are invented. When you need the code of the
+  project as it is — to move it, to adapt it, to put it in another file — take it with
+  \`copy_code\`: name the declaration, and the tool answers with its text, byte for byte.
+  The name is enough; do not hunt for the line numbers, the tool finds the place itself.
+  The same holds inside a program: \`code_mode\` reaches the files of the project through
+  the access, so a program copies the bytes and writes the bytes, without the code passing
+  through your context.`].join('\n\n');
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the code.
