@@ -38,6 +38,7 @@ import { toolForName } from './tool-pointer.js';
 import { guidanceSearchText, guidanceRetrieveText, GUIDANCE_SOURCE } from './guidance.js';
 import { runProgram as runProgramIn } from './programs.js';
 import { createCodeModeRunner } from './code-mode.js';
+import { declarationText, codeFilesOf } from './code-span.js';
 import { pictureExtension, contentLooksLikePicture } from './syntax.js';
 import { inScope as inScopeOf } from '../stages/scope.js';
 import { memoryArgs, memoryConnection, callMemoryProgram } from './memory-program.js';
@@ -88,6 +89,7 @@ const BATCH_TOOLS = new Set([
     'delete_file',
     'make_dir',
     'copy_path',
+    'copy_code',
 ]);
 
 /**
@@ -1018,6 +1020,60 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     ? `\n… ещё ${found.matched - found.hits.length} совпадений (показаны первые ${found.hits.length})`
                     : '';
                 return `# ${found.rel} — найдено строк: ${found.matched} (в файле ${found.totalLines} строк)\n${lines}${more}`;
+            }
+            case 'copy_code': {
+                // Копирование кода — это не пересказ. Роль говорит, **что** ей надо, и
+                // получает текст объявления байт-в-байт: имя, тело, всё.
+                //
+                // Номера строк роль знать не должна: модель ищет их неправильно, и это
+                // ровно та поломка, которую инструмент убирает. Поиск идёт по **имени**.
+                const wanted = String(args.name ?? '').trim();
+                if (!wanted) return 'Инструмент copy_code: нужно имя объявления.';
+                const kind = String(args.kind ?? '').trim().toLowerCase() || null;
+                const named = String(args.file ?? '').trim();
+
+                // Где искать: названный файл — или все файлы проекта.
+                const places = [];
+                if (named) {
+                    const located = await resolveInside(root, named, { allowRoot: false });
+                    places.push(located.rel);
+                } else {
+                    for (const rel of await codeFilesOf(root)) places.push(rel);
+                }
+                if (!places.length) return `Инструмент copy_code: в проекте нет файлов, где искать «${wanted}».`;
+
+                const found = [];
+                const close = [];
+                for (const rel of places) {
+                    // The file is read **as it is**: the text of the file, without the
+                    // numbers of the lines. A numbered line is not a line of code, and the
+                    // search of the declaration would find nothing.
+                    const raw = await readFile(path.join(root, rel), 'utf8').catch(() => null);
+                    if (raw === null) continue;
+                    const lines = raw.split(/\r?\n/);
+                    const hit = declarationText(lines, wanted, { kind });
+                    if (!hit) continue;
+                    if (hit.found) {
+                        found.push({ rel, ...hit });
+                        continue;
+                    }
+                    // Имя не нашлось: имена, которые рядом. Модель узнаёт, где искать.
+                    const names = (hit.reason ?? '').replace(/^.*?: /, '').replace(/\.$/, '');
+                    if (names && names !== 'The name is not in the file.') close.push(`${rel}: ${names}`);
+                }
+
+                if (!found.length) {
+                    const near = close.length ? `\nБлизкие имена: ${close.join('; ')}` : '';
+                    return `Инструмент copy_code: объявление «${wanted}» не найдено в ${places.length} файлах.${near}`;
+                }
+                // Несколько совпадений: первое — ответ, остальные перечислены. Модель
+                // знает, что выбор был не единственным.
+                const first = found[0];
+                const others = found.length > 1
+                    ? `\n\nТо же имя есть ещё в: ${found.slice(1).map((item) => `${item.rel}:${item.start}`).join(', ')}.`
+                    : '';
+                return `# ${first.rel}:${first.start}-${first.end} — ${first.name} (${first.kind})\n\n`
+                    + `${first.text}${others}`;
             }
             case 'patch_file': {
                 const target = await writePath(args.path);

@@ -223,6 +223,27 @@ export const TOOL_SPECS = Object.freeze({
         required: ['source', 'destination'],
         roles: [],
     },
+    copy_code: {
+        configKey: 'read',
+        description: 'Take the code of a declaration exactly as it is written, by its name. '
+            + 'The name is enough: the tool finds the declaration and answers with its text, '
+            + 'byte for byte, with the lines it stands on. Use it whenever you need the code '
+            + 'of the project as it is — to move it, to adapt it, to put it in another file. '
+            + 'Never retell the code from memory: a retelling is a different code. If the '
+            + 'name is not there, the tool says which names are close.',
+        parameters: {
+            type: 'object',
+            properties: {
+                name: str('The name of the declaration: a function, a class, a constant, a method.'),
+                file: str('The file to look in, relative to the working directory. Empty = every file of the project.'),
+                kind: str('What to look for: `function`, `class`, `const`, `export` or `method`. Empty = any.'),
+            },
+            required: ['name'],
+            additionalProperties: false,
+        },
+        required: ['name'],
+        roles: [],
+    },
     search_files: {
         configKey: 'search',
         description: 'Find the files of the working directory. The scope says what is searched: '

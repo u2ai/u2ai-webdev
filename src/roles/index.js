@@ -288,7 +288,7 @@ const CHURN_LIMIT = 3;
 const DELEGATED_TOOLS = new Set([
     'list_files', 'read_file', 'find_line', 'search_files', 'read_skill', 'web_guidance',
     'fetch_url', 'search_icons', 'batch', 'write_file', 'replace_text', 'patch_file',
-    'copy_path', 'generate_svg',
+    'copy_path', 'generate_svg', 'copy_code',
 ]);
 const VECTOR_TOOLS = new Set([
     'list_files', 'read_file', 'find_line', 'write_file', 'replace_text', 'patch_file', 'batch',
@@ -319,6 +319,10 @@ const STYLE_ROLES = new Set(['styler', 'builder']);
 const READ_ONLY_TOOLS = new Set([
     'list_files', 'read_file', 'find_line', 'search_files', 'list_backups',
     'read_skill', 'web_guidance', 'fetch_url', 'search_icons', 'ask_user',
+    // The exact code of a declaration: the tool reads and answers with the text as it is.
+    // It is a read — and it must be available before the write gate, because the role
+    // often needs the code of the project **before** it writes anything.
+    'copy_code',
 ]);
 const REVIEW_TOOLS = new Set(['read_file', 'find_line']);
 

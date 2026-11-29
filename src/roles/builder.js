@@ -41,7 +41,7 @@ export const schema = 'code';
 /** The tools the role may call. */
 export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'delete_file', 'make_dir',
-    'copy_path', 'search_files', 'run_command', 'read_skill', 'web_guidance',
+    'copy_path', 'copy_code', 'search_files', 'run_command', 'read_skill', 'web_guidance',
     'call_ai_memory', 'download_font',
     'screenshot', 'subagent', 'compare_images', 'code_mode',
     ...economyTools(),
@@ -73,6 +73,14 @@ export const BUILDER_RULES = [CORE, `#### The rules that hold for every file
 - Change only what has to change. The number of the line is the address of a place: find
   it with \`find_line\`, read that range with \`read_file\`, change that range with
   \`patch_file\`. Never rewrite a whole file to change one line.
+- **Never retell the code of the project from memory.** A retelling is a different code: the
+  names drift, the body shrinks, the details are invented. When you need the code of the
+  project as it is — to move it, to adapt it, to put it in another file — take it with
+  \`copy_code\`: name the declaration, and the tool answers with its text, byte for byte.
+  The name is enough; do not hunt for the line numbers, the tool finds the place itself.
+  The same holds inside a program: \`code_mode\` reaches the files of the project through
+  the access, so a program copies the bytes and writes the bytes, without the code passing
+  through your context.
 - Several actions of one step go into one \`batch\` call: the reads, the searches and the
   patches of one step in one array, one turn instead of many.
 - The names are a contract: the class names, the custom properties and the data

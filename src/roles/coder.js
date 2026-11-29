@@ -28,7 +28,7 @@ export const schema = 'code';
 /** The tools the role may call. */
 export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'delete_file', 'make_dir',
-    'copy_path', 'search_files', 'run_command', 'read_skill', 'web_guidance',
+    'copy_path', 'copy_code', 'search_files', 'run_command', 'read_skill', 'web_guidance',
     'call_ai_memory',
     'subagent', 'code_mode',
     ...economyTools(),
