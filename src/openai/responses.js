@@ -11,6 +11,8 @@
 import { normalizeUsage, outputText, refusalText } from './api.js';
 import { assetPart, scrubDataUrls, scrubItems } from '../shared/data-urls.js';
 import JSON5 from 'json5';
+import { parseData } from '../shared/formats.js';
+import { formatHint } from '../shared/model-format.js';
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const textOf = (value) => (typeof value === 'string' ? value : '');
@@ -71,6 +73,9 @@ export function functionTool(name, description, parameters) {
  * @param {'auto'|'tool'|'format'} [params.schemaChannel] where the schema is put:
  *   `tool` makes it a function the model calls, `format` pins the text of the answer to it,
  *   `auto` picks `tool` when the role has other tools and `format` otherwise.
+ * @param {string|null} [params.outputFormat] the format the answer of the model is in:
+ *   `json`, `json5`, `json6`, `jsox`, `toon` or `yaml`. Без него ответ идёт в JSON:
+ *   формат ответа — это часть контракта роли, и менять его молча нельзя.
  * @param {string|null} [params.effort] reasoning effort
  * @param {string|null} [params.summary] reasoning summary mode
  * @param {string|null} [params.mode] gateway reasoning mode
@@ -91,6 +96,7 @@ export function buildResponsesBody({
     schema = null,
     schemaName = 'response',
     schemaChannel = 'auto',
+    outputFormat = null,
     strict = true,
     effort = null,
     summary = null,
@@ -161,6 +167,14 @@ export function buildResponsesBody({
     if (hasSchema && channel !== 'none') {
         // The schema travels as a tool in every channel: a host that does not know the
         // `text.format` rule still answers with the call of the tool.
+        //
+        // **Формат ответа не пишется в описание инструмента.** Аргументы вызова читает
+        // хост, и читает их **только как JSON**. Сказать модели «пиши в TOON» там, где
+        // ответ уходит вызовом инструмента, — значит сломать разбор ответа: модель
+        // напишет TOON в аргументах, и хост его не прочитает.
+        //
+        // Формат ответа выбирается там, где ответ идёт **текстом** — и там дом сам
+        // разбирает его общим парсером, который понимает и TOON, и JSON5, и YAML.
         toolList.push({
             type: 'function',
             name: schemaName,
@@ -168,13 +182,26 @@ export function buildResponsesBody({
             parameters: schema,
             strict,
         });
-    }
-    if (toolList.length) body.tools = toolList;
+    }    if (toolList.length) body.tools = toolList;
     if (toolChoice) body.tool_choice = toolChoice;
     if (parallelToolCalls === true) body.parallel_tool_calls = true;
 
     if (hasSchema && channel === 'format') {
         body.text = { format: { type: 'json_schema', name: schemaName, schema, strict } };
+    }
+
+    // **Формат ответа, когда ответ идёт текстом.** Роль без схемы отвечает текстом, и
+    // текст можно положить в выгодный формат: TOON сжимает таблицу, JSON5 читается как
+    // JSON и стоит меньше. Дом разбирает такой ответ общим парсером, который понимает
+    // все форматы, что дом знает.
+    //
+    // Формат **не** ставится, когда ответ уходит вызовом инструмента: аргументы вызова
+    // читает хост, и читает их **только как JSON**. Сказать модели «пиши в TOON» там —
+    // значит сломать разбор ответа.
+    const format = String(outputFormat ?? '').trim().toLowerCase();
+    if (format && format !== 'json' && !hasSchema) {
+        body.instructions = [body.instructions, formatHint(format)].filter(Boolean).join('\n\n');
+        body.text = { ...(body.text ?? {}), format: { type: 'text' } };
     }
 
     const reasoning = {};
@@ -283,6 +310,12 @@ export function parseResponse(raw) {
                 try { data = JSON5.parse(span); } catch { data = null; }
             }
         }
+    }
+    if (data === null && trimmed) {
+        // Формат ответа не всегда известен: модель могла ответить в TOON или в YAML.
+        // Общий парсер дома разбирает все форматы, что он знает.
+        const parsed = parseData(trimmed);
+        if (parsed.ok) data = parsed.value;
     }
     return {
         id: raw?.id ?? null,

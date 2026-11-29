@@ -226,6 +226,38 @@ test('the inputs of a run are collected and put into one context', async () => {
     assert.ok(text.includes('"Based in\\nBoston,\\nMA."'), 'recognized text or its line breaks were lost');
 });
 
+test('the measurements go to the model as a table, and not as a wall of text', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-inputs-table-'));
+    const many = [];
+    for (let at = 0; at < 20; at += 1) {
+        many.push({ name: `block-${at}`, kind: 'card', text: `Line one\nLine two`, box: { x: at, y: 2, width: 100, height: 50 } });
+    }
+    await writeFile(path.join(root, 'measurements.json'), JSON.stringify({ unit: 'px', elements: many, regions: [], spacing: [] }));
+
+    const config = structuredClone(defaults);
+    const collected = await collectInputs({ root, config, task: 'Make the page.' });
+    const text = inputContext(collected);
+    const at = text.indexOf('# Measurements');
+    assert.ok(at >= 0, 'the measurements are in the context');
+    const block = text.slice(at, text.indexOf('\n\n', at) === -1 ? undefined : text.indexOf('\n\n', at));
+
+    // The elements are a table: у них одни и те же поля, и TOON складывает их в
+    // заголовок. Модель читает строку заголовка и понимает форму сразу.
+    assert.match(block, /elements\[20\]\{name,kind,box,width,crop,text\}:/);
+    // The line breaks of the recognized text survive.
+    assert.ok(block.includes('"Line one\\nLine two"'), 'the line breaks were lost');
+    // And the block is smaller than the same data in JSON.
+    const json = JSON.stringify({ elements: many.map((item) => ({
+        name: item.name,
+        kind: item.kind,
+        box: `${item.box.width}×${item.box.height} at ${item.box.x},${item.box.y}`,
+        width: null,
+        crop: null,
+        text: item.text,
+    })) });
+    assert.ok(block.length < json.length, `${block.length} against ${json.length}`);
+});
+
 test('the input rules require recognized line breaks to be preserved', () => {
     assert.match(ROLES.markup.instructions({}), /preserve every newline as a visible line break/);
     assert.match(ROLES.styler.instructions({}), /preserve every newline as a visible line break/);

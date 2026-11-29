@@ -43,6 +43,7 @@ import { buildSkillInstructions, discoverSkills, skillsForRole } from '../agent/
 import { documentationFor, documentationForRole } from '../agent/docs.js';
 import { sourcesBlock, sourcesBlockFor } from '../agent/sources.js';
 import { standardsForKind, skillsForRole as skillsFor, contextBlocks } from './context-fit.js';
+import { outputFormatFor } from '../shared/model-format.js';
 import { createToolset } from '../agent/tools.js';
 import { toolSpecs as buildToolSpecs } from '../agent/tool-specs.js';
 import { createSubagentSpawner, subagentGateNote } from '../agent/subagent.js';
@@ -1228,6 +1229,15 @@ export async function runRole({
                 schema: useSchema,
                 schemaChannel: channelOverride === undefined ? schemaChannel : channelOverride,
                 schemaName,
+                // **Формат ответа.** Модель отвечает в том формате, в котором дом просит, и
+                // дом выбирает его по **форме схемы**: ответ с длинными одинаковыми полями
+                // (список файлов, список шагов, список замечаний) дешевле написать в TOON.
+                //
+                // Формат ставится **только там, где ответ идёт текстом**: схема, которая
+                // уходит вызовом инструмента, читается хостом как JSON, и TOON в аргументах
+                // вызова сломал бы разбор. Дом сам разбирает такой ответ общим парсером,
+                // который понимает и TOON, и JSON5, и YAML.
+                outputFormat: outputFormatFor(useSchema, config),
                 effort: currentEffort,
                 summary: definition.summary,
                 temperature: definition.temperature,

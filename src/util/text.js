@@ -12,6 +12,7 @@
  */
 
 import JSON5 from 'json5';
+import { parseData } from '../shared/formats.js';
 
 /**
  * UTF-8 byte length of a string, or of its JSON form.
@@ -157,6 +158,10 @@ export function estimateTokens(value) {
  *   2. the body of the first fenced block (```json … ``` or bare ```),
  *   3. the outermost balanced `{…}` or `[…]` span found inside the text (string-aware).
  *
+ * **Разбор идёт через общий парсер дома** (`shared/formats`): он понимает JSON, JSON5,
+ * JSON6, JSOX, TOON и YAML. Текст модели — это «почти JSON» гораздо чаще, чем строгий
+ * JSON, и формат ответа не всегда известен заранее.
+ *
  * @param {string} text
  * @returns {unknown}
  * @exports
@@ -165,13 +170,6 @@ export function estimateTokens(value) {
 export function extractJson(text) {
     if (typeof text == "object") return text;
 
-    //
-    try {
-        const jsonAlready = JSON5.parse(text);
-        if (jsonAlready) return jsonAlready;
-    } catch(e) {}
-
-    //
     const raw = String(text ?? '').trim();
     if (!raw) return null;
     const tries = [raw];
@@ -185,9 +183,8 @@ export function extractJson(text) {
     if (span) tries.push(span);
 
     for (const candidate of tries) {
-        // JSON5: текст модели — это «почти JSON» гораздо чаще, чем строгий JSON.
-        try { return JSON5.parse(candidate); }
-        catch { /* next candidate */ }
+        const parsed = parseData(candidate);
+        if (parsed.ok) return parsed.value;
     }
     return null;
 }

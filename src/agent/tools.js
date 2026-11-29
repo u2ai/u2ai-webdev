@@ -47,6 +47,7 @@ import { firstPageId } from './devtools.js';
 import { isInside, resolveInside } from './paths.js';
 import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
 import { createAccess } from '../access/index.js';
+import { encodeForModel } from '../shared/model-format.js';
 import { findChromium, findEgo, resolveEngine, screenshotPage, startStaticServer } from './browser.js';
 import { ensurePage } from '../stages/dev-server.js';
 import { shootPage } from '../stages/vision.js';
@@ -282,7 +283,10 @@ async function callWithAbort(call, signal) {
 export async function mcpAnswer(root, entry, result) {
     const content = Array.isArray(result?.content) ? result.content : null;
     if (!content) {
-        return typeof result === 'string' ? result : JSON.stringify(result ?? null);
+        if (typeof result === 'string') return result;
+        // Данные идут к модели в том формате, в котором их дешевле прочитать: TOON на
+        // однородных таблицах, JSON5 на вложенных, JSON на всём прочем.
+        return encodeForModel(result ?? null).text;
     }
     const lines = [];
     for (const part of content) {

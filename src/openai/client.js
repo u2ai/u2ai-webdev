@@ -481,7 +481,7 @@ export async function createClient({ config, env = process.env, signal = null, o
      */
     async function responsesCreate({
         model = null, instructions = null, input = null, parts = null, tools = null,
-        schema = null, schemaName = 'response', schemaChannel = null, strict = true,
+        schema = null, schemaName = 'response', schemaChannel = null, outputFormat = null, strict = true,
         effort = null, summary = null,
         mode = null, maxOutputTokens = null, temperature = null, store = false, truncation = null,
         verbosity = null, stream = false, signal: callSignal = null, onEvent: callEvent = null,
@@ -497,7 +497,7 @@ export async function createClient({ config, env = process.env, signal = null, o
         // with a lower ceiling refuses the level above it.
         const level = snapEffort(effort, profile);
         const body = buildResponsesBody({
-            model: wanted, instructions, input, parts, tools, schema, schemaName, schemaChannel: channel, strict,
+            model: wanted, instructions, input, parts, tools, schema, schemaName, schemaChannel: channel, outputFormat, strict,
             effort: level, summary, mode,
             maxOutputTokens, temperature, store, truncation, verbosity, stream, previousResponseId,
             toolChoice, parallelToolCalls,

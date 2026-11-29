@@ -73,8 +73,22 @@ const COPIES = [
     },
 ];
 
-/** The modules that are copied. */
+/** The modules of Code Mode. */
 const MODULES = ['code-mode.js', 'code-libraries.js'];
+
+/**
+ * The modules of the formats: общий парсер дома.
+ *
+ * Они не относятся к Code Mode, но живут в том же `shared/` и так же расходятся по
+ * пакетам: разница только в том, откуда пакет берёт свои зависимости.
+ *
+ * **Владелец — `u2ai-webdev`:** парсер родился вместе с формами ролей и с домом,
+ * который читает его ответы. Модули Code Mode остаются у `u2ai-subagent`.
+ */
+const FORMAT_MODULES = ['formats.js', 'model-format.js'];
+
+/** The package that owns the modules of the formats. */
+const FORMAT_OWNER = 'u2ai-webdev';
 
 /**
  * The agent module of Code Mode: the tool, the note and the runner.
@@ -166,5 +180,35 @@ for (const copy of COPIES) {
         console.log(`updated ${copy.package}/src/agent/${AGENT_MODULE}`);
         changed += 1;
     }
+    // The parser of the formats: он одинаков во всех пакетах, и разница только в том,
+    // откуда пакет берёт свои зависимости — а они у него свои.
+    //
+    // **Владелец модулей форматов — `u2ai-webdev`**, а не `u2ai-subagent`: парсер
+    // родился здесь, вместе с формами ролей и с домом, который читает его ответы.
+    // Модули Code Mode остаются у `u2ai-subagent` — их писали там.
+    if (copy.package === FORMAT_OWNER) continue;
+    for (const name of FORMAT_MODULES) {
+        const formatSource = path.join(root, 'src', 'shared', name);
+        const formatTarget = path.join(root, '..', copy.package, copy.target, name);
+        const formatText = await readFile(formatSource, 'utf8');
+        const currentFormat = await readFile(formatTarget, 'utf8').catch(() => null);
+        if (currentFormat === formatText) continue;
+        await writeFile(formatTarget, formatText, 'utf8');
+        console.log(`updated ${copy.package}/${copy.target}/${name}`);
+        changed += 1;
+    }
+}
+// Владелец форматов — `u2ai-webdev`: его копия в `u2ai-subagent` обновляется отдельно,
+// потому что у того пакета свой путь к `shared/`.
+const ownerTarget = path.join(root, '..', 'u2ai-subagent', 'src', 'shared');
+for (const name of FORMAT_MODULES) {
+    const formatSource = path.join(root, 'src', 'shared', name);
+    const formatTarget = path.join(ownerTarget, name);
+    const formatText = await readFile(formatSource, 'utf8');
+    const currentFormat = await readFile(formatTarget, 'utf8').catch(() => null);
+    if (currentFormat === formatText) continue;
+    await writeFile(formatTarget, formatText, 'utf8');
+    console.log(`updated u2ai-subagent/src/shared/${name}`);
+    changed += 1;
 }
 console.log(changed ? `${changed} file(s) updated.` : 'the copies are up to date.');
