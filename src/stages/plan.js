@@ -347,7 +347,7 @@ export async function planStage({
     if (!client?.responses) throw new Error('Клиент API не передан.');
 
     const run = id ?? runId();
-    const context = inputs ? inputContext(inputs) : '';
+    const context = inputs ? inputContext(inputs, { stack: config?.stack ?? null }) : '';
     // The survey of the project: the planner starts from what the scanner found on the disk.
     const scan = await readScan(root, config, run);
     const survey = scan ? scanText(scan) : '';

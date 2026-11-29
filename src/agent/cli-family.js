@@ -361,7 +361,8 @@ The flags of every CLI:
   ai-webdev       --route, --stop-after, --resume, --id, --pace, --quality, --fidelity,
                    --creativity, --platform, --kind, --frontend-framework,
                    --frontend-markup-language, --frontend-style-language, --icon-set,
-                   --input, --image, --extract, --approve, --role, --model, --effort,
+                   --input, --brief, --image, --extract, --approve, --role, --model,
+                   --effort,
                    --summary, --context, --detail, --json, --quiet, --headless, --ascii,
                    --config
   ai-decompose    --image, --out, --prompt, --stages, --stop-after, --advanced, --dry-run,

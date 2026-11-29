@@ -187,7 +187,7 @@ export async function scanStage({
     if (!client?.responses) throw new Error('Клиент API не передан.');
 
     const run = id ?? runId();
-    const context = inputs ? inputContext(inputs) : '';
+    const context = inputs ? inputContext(inputs, { stack: config?.stack ?? null }) : '';
     const prompt = [String(task ?? '').trim(), context].filter(Boolean).join('\n\n');
     const reference = await readReferences(root, inputs?.references ?? []);
     const stack = config?.stack ?? {};

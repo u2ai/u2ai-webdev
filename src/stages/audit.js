@@ -224,7 +224,7 @@ export async function auditStage({
     const brief = architecture ? architectureText(architecture) : '';
     // The design of the task comes as the text it is: a flag tells the auditor nothing about
     // the measurements, the palette and the tokens that the result is measured against.
-    const design = inputs ? inputContext(inputs) : '';
+    const design = inputs ? inputContext(inputs, { stack: architecture?.stack ?? config?.stack ?? null }) : '';
 
     const blocks = [];
     // The task is already inside the дизайна: it is not repeated.

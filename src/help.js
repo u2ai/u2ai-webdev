@@ -72,6 +72,8 @@ Options of the run:
   --icon-set <name>           auto | phosphor | lucide
   --input <file>              The file with the essence of the task. May be given many
                               times: the roles read it before they work.
+  --brief <text>              The instruction of the run, in text. May be given many
+                              times: every instruction is read before the roles work.
   --image <file>              The picture of the task. May be given many times: the
                               picture is staged in the project and becomes a reference.
   --extract <mode>            off | auto | always — the files of the answers.

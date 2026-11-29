@@ -12,7 +12,7 @@
  * @depends node:path, node:fs/promises, inputs/design-md, inputs/measurements, inputs/palette,
  *          inputs/tokens, inputs/assets, inputs/references, inputs/candidates, config/paths
  * @usedBy stages/collect, stages/index
- * @exports collectEssence, collectInputs, inputContext, inputSummary, mergeInputs
+ * @exports collectEssence, collectBrief, collectInputs, inputContext, inputSummary, mergeInputs
  * @ai.tags inputs, context
  * @ai.hint io
  * @changed 2026-11-15 The essence of the task: the files of `inputs.extra` (`--input`).
@@ -29,6 +29,7 @@ import { parseTokensCss, cssConflicts } from './tokens.js';
 import { collectAssetFiles, readProjectInstructions } from './assets.js';
 import { findReferences } from './references.js';
 import { findInput, findContractInput, inputCandidates } from './candidates.js';
+import { stockInstructions, structureText } from '../config/instructions.js';
 
 /**
  * Read a file of the project, when it is there.
@@ -74,6 +75,34 @@ export async function collectEssence(root, files = [], task = '') {
         });
     }
     return { files: out, warnings };
+}
+
+/**
+ * The instructions of the run, in text.
+ *
+ * The same essence of the task as the files of `--input`, but written right in the
+ * command. The text may name the placeholder `{{message}}`: it is replaced with the task
+ * of the run, so one instruction serves many tasks.
+ *
+ * @param {string[]} texts the instructions
+ * @param {string} [task] the task of the run
+ * @returns {Array<{ path: string, text: string }>}
+ * @exports
+ * @ai.hint pure
+ */
+export function collectBrief(texts = [], task = '') {
+    const message = String(task ?? '').trim();
+    const out = [];
+    const list = Array.isArray(texts) ? texts : [];
+    for (const item of list) {
+        const text = String(item ?? '').trim();
+        if (!text) continue;
+        out.push({
+            path: `the instruction ${out.length + 1}`,
+            text: message ? text.replaceAll('{{message}}', message) : text,
+        });
+    }
+    return out;
 }
 
 /**
@@ -143,6 +172,27 @@ export async function collectInputs({ root, config = {}, task = '' } = {}) {
     const essence = await collectEssence(root, inputs.extra ?? [], task);
     warnings.push(...essence.warnings);
 
+    // The instruction of the operator: the same essence, written in the command.
+    const brief = collectBrief(config?.instructions?.brief ?? [], task);
+
+    // The stock instructions of the house. The empty list means «стоковые инструкции
+    // дома» — the house's own texts, and not «никаких инструкций»: чтобы не было
+    // инструкций вовсе, есть `false`.
+    //
+    // The texts are rendered **here**, and not at the load of the config: the structure of
+    // the project follows the stack, and the stack is decided by the architect — after
+    // this stage. A text that names `styles.scss` where the project has `styles.css` is a
+    // lie that the roles would believe.
+    const stock = config?.instructions?.default ?? [];
+    const stockTexts = stock === false
+        ? []
+        : (Array.isArray(stock) && stock.length
+            ? stock.map((item) => String(item ?? '')).filter(Boolean)
+            : stockInstructions({
+                stack: config?.stack ?? null,
+                assetsDir: config?.output?.assets ?? 'assets',
+            }));
+
     const assets = await collectAssetFiles({
         root,
         dirs: [
@@ -159,6 +209,8 @@ export async function collectInputs({ root, config = {}, task = '' } = {}) {
     return {
         task: String(task ?? ''),
         essence: essence.files,
+        brief,
+        stock: stockTexts,
         design,
         measurements,
         palette,
@@ -203,6 +255,24 @@ export function mergeInputs(stored = null, fresh = null) {
         essence.push(item);
     }
 
+    // The instruction of the run in text: the new ones go in front of the old ones, the
+    // same way the files of the essence do. An instruction is not a file, and two of them
+    // may say the same thing: the order is the order of the operator.
+    const brief = [];
+    const seenBrief = new Set();
+    for (const item of [...(fresh.brief ?? []), ...(stored.brief ?? [])]) {
+        const key = String(item?.text ?? '');
+        if (!key || seenBrief.has(key)) continue;
+        seenBrief.add(key);
+        brief.push(item);
+    }
+
+    // The stock instructions of the house: they are the same for every run, and a
+    // continued run keeps the ones it had. A stock instruction that is not in the fresh
+    // ones is not lost: it is the house's own text.
+    const stock = [...(fresh.stock ?? []), ...(stored.stock ?? [])]
+        .filter((item, at, all) => all.indexOf(item) === at);
+
     const references = [];
     const seenReferences = new Set();
     for (const item of [...(fresh.references ?? []), ...(stored.references ?? [])]) {
@@ -215,6 +285,8 @@ export function mergeInputs(stored = null, fresh = null) {
     return {
         ...stored,
         essence,
+        brief,
+        stock,
         references,
         files: { ...(stored.files ?? {}), ...(fresh.files ?? {}) },
         warnings: [...(fresh.warnings ?? []), ...(stored.warnings ?? [])],
@@ -225,15 +297,33 @@ export function mergeInputs(stored = null, fresh = null) {
  * The text of the context: what the roles read before they work.
  *
  * The parts that are absent are skipped: an empty section only costs tokens and teaches nothing.
+ *
  * @param {object} collected the result of `collectInputs`
+ * @param {{ stack?: object|null }} [options]
+ *   `stack` is the stack of the project: the structure of the project follows it, and the
+ *   architect decides it — so the text of the structure is rendered here, and not at the
+ *   load of the config.
  * @returns {string}
  * @exports
  * @ai.hint pure
  */
-export function inputContext(collected = {}) {
+export function inputContext(collected = {}, { stack = null } = {}) {
     const blocks = [];
 
     if (collected.task) blocks.push(`# Task\n${collected.task}`);
+
+    // The stock instructions of the house: what the house says about the work. They go
+    // first: the instruction of the operator says what this work is, and the house says
+    // how the work is done.
+    const stock = Array.isArray(collected.stock) ? collected.stock : [];
+    for (const item of stock) {
+        // The stock instruction may be a text of the house, or a **place** of it: the
+        // structure of the project follows the stack, and the stack is decided later.
+        const text = typeof item === 'string' ? item : structureText(item, { stack });
+        const body = String(text ?? '').trim();
+        if (!body) continue;
+        blocks.push(body);
+    }
 
     const essence = Array.isArray(collected.essence) ? collected.essence : [];
     for (const item of essence) {
@@ -245,6 +335,23 @@ export function inputContext(collected = {}) {
             'This file holds the essence of the task: what the result has to be and how it',
             'has to behave. Follow it. The other parts of the context describe the design and',
             'the project, they do not overrule it.',
+            text,
+        ].join('\n'));
+    }
+
+    // The instruction of the run in text: the same essence, written in the command. It
+    // stands where the essence of the files stands — рядом, а не вместо: файлы сути и
+    // текст сути говорят одно, и оба читаются.
+    const brief = Array.isArray(collected.brief) ? collected.brief : [];
+    for (const item of brief) {
+        const text = String(item?.text ?? '').trim();
+        if (!text) continue;
+        blocks.push([
+            '# The instruction of the run',
+            `Source: ${item.path ?? 'the command line'}`,
+            'This is the instruction of the operator, written in the command: what the result',
+            'has to be and how it has to behave. Follow it. The other parts of the context',
+            'describe the design and the project, they do not overrule it.',
             text,
         ].join('\n'));
     }
@@ -406,6 +513,8 @@ export function inputSummary(collected = {}) {
         palette: Boolean(collected.palette?.present),
         tokens: Boolean(collected.tokens?.present),
         essence: Array.isArray(collected.essence) ? collected.essence.length : 0,
+        brief: Array.isArray(collected.brief) ? collected.brief.length : 0,
+        stock: Array.isArray(collected.stock) ? collected.stock.length : 0,
         assets: collected.assets?.length ?? 0,
         references: collected.references?.length ?? 0,
         instructions: collected.instructions?.files?.length ?? 0,

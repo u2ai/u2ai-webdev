@@ -805,6 +805,64 @@ export const defaults = {
     reference: null,
   },
 
+  // --- instructions ------------------------------------------------------------
+  /**
+   * The instructions of the run: what every role has to know before it works.
+   *
+   *   The house has **stock instructions** — `default` — the texts the system gives on its
+   *   own. They are the house's own voice: the way the result is built, the structure of
+   *   the project, the rules that hold for every file of it. They are written in the code,
+   *   and a project may replace them: `config.instructions.default` in the config file, or
+   *   the flag `--brief` on the command line.
+   *
+   *   The instruction of the run is **one text with three parts**, and the parts stand in
+   *   this order:
+   *
+   *   1. the **stock instruction** — what the house says;
+   *   2. the **instruction of the project** — `AGENTS.md`, `CLAUDE.md` and the files of
+   *      `.rules/`; the house of the project, not of the system;
+   *   3. the **instruction of the operator** — `--brief`, and the files of `--input`.
+   *
+   *   The order is the order of the authority: the operator outranks the project, and the
+   *   project outranks the house. But the operator does not **replace** the house
+   *   instruction — he **adds** to it: the house instruction says how the work is done,
+   *   and the operator says what this work is.
+   *
+   *   ```js
+   *   instructions: {
+   *     default: 'The stock instruction of the house.',
+   *     brief: ['The instruction of the operator.', 'And another one.'],
+   *   }
+   *   ```
+   *
+   *   The placeholder `{{message}}` in any of the texts is replaced with the task of the
+   *   run: one instruction serves many tasks.
+   */
+  instructions: {
+    /**
+     * The stock instructions of the house: the texts the system gives on its own.
+     *
+     * They are the house's own voice, and they are written in the code: the way the result
+     * is built and the rules that hold for every file of the project. A project may
+     * replace them — and then the house says nothing more.
+     *
+     * The list is a list on purpose: the house says several things, and each of them is a
+     * separate text — the structure of the project is one, the rules of the craft are
+     * another.
+     *
+     * **Пустой список — значит «стоковые инструкции дома».** Пустой список не значит
+     * «никаких инструкций»: чтобы не было инструкций вовсе, есть `false`.
+     */
+    default: [],
+    /**
+     * The instruction of the operator: the flag `--brief` writes it here.
+     *
+     * It may be given many times, and every instruction is read by the roles before they
+     * work. It does not replace the stock instruction — it is added to it.
+     */
+    brief: [],
+  },
+
   // --- memory ------------------------------------------------------------------
   /**
    * The permanent memory of the CLI: the lessons of the runs, the summaries of the

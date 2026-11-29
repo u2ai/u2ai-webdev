@@ -197,6 +197,11 @@ export function configOverrides(flags = {}) {
     // The essence of the task: the files the run reads before it starts.
     const essence = pathListFlag(flags, 'input');
     if (essence.length) put('inputs', 'extra', essence);
+    // The instruction of the operator: the same essence of the task, but written right
+    // here, in the command. The flag may be given many times — несколько инструкций, и
+    // роли читают их все. Она не заменяет стоковую инструкцию дома, а добавляется к ней.
+    const brief = pathListFlag(flags, 'brief');
+    if (brief.length) put('instructions', 'brief', brief);
     // The pictures of the task are staged by the run itself: the flag is only checked here.
     pathListFlag(flags, 'image');
 
@@ -373,6 +378,11 @@ export function resumeCommand({ runId = '', flags = {}, configPath = null } = {}
     if (config) parts.push('--config', String(config));
     for (const name of ['input', 'image']) {
         for (const item of pathListFlag(flags, name)) parts.push(`--${name}`, item);
+    }
+    // The instruction of the run in text: it is carried into the continued run, like the
+    // files of the essence — иначе продолжение теряет то, что оператор сказал.
+    for (const item of pathListFlag(flags, 'brief')) {
+        parts.push('--brief', item);
     }
     const kind = stringFlag(flags, 'kind');
     if (kind) parts.push('--kind', kind);

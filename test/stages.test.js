@@ -933,7 +933,24 @@ test('the stage of the setup writes the skeleton of the project', async () => {
     assert.ok(manifest.devDependencies.vite);
     const vite = await readFile(path.join(root, 'vite.config.js'), 'utf8');
     assert.match(vite, /defineConfig/);
-    assert.deepEqual(result.setup.scaffold.written.sort(), ['.rules/files.md', '.rules/stack.md', 'package.json', 'vite.config.js']);
+    // The skeleton of the source is written too: the entry, the styles and the page. The
+    // roles of the writing extend them — без них каждая роль начинает свой файл с нуля.
+    assert.deepEqual(result.setup.scaffold.written.sort(), [
+        '.rules/files.md',
+        '.rules/stack.md',
+        'index.html',
+        'package.json',
+        'src/main.js',
+        'src/styles.scss',
+        'vite.config.js',
+    ]);
+    // The stylesheet comes with the script, and not with a link in the page: сборщик
+    // компилирует стили только там, где до него доходит импорт.
+    const entry = await readFile(path.join(root, 'src', 'main.js'), 'utf8');
+    assert.match(entry, /import '\.\/styles\.scss'/);
+    const page = await readFile(path.join(root, 'index.html'), 'utf8');
+    assert.doesNotMatch(page, /<link[^>]*stylesheet/);
+    assert.match(page, /<script type="module" src="\.\/src\/main\.js">/);
 });
 
 test('the setup installs the dependencies of the project', async () => {

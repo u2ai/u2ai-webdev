@@ -282,7 +282,7 @@ export async function architectStage({    client,
     if (task) blocks.push(String(task).trim());
     const planBlock = plan ? planText(plan) : '';
     if (planBlock) blocks.push(planBlock);
-    const inputBlock = inputs ? inputContext(inputs) : '';
+    const inputBlock = inputs ? inputContext(inputs, { stack: config?.stack ?? null }) : '';
     if (inputBlock) blocks.push(inputBlock);
     // The survey of the project: the architect structures what is on the disk.
     const scan = await readScan(root, config, run);

@@ -669,6 +669,22 @@ export function validateConfig(config) {
     fail('inputs.reference: список непустых строк');
   }
 
+  // The instructions of the run: the stock instruction of the house and the instruction of
+  // the operator. Both are lists of texts — the house says several things.
+  if (!isRecord(c.instructions)) fail('instructions должен быть объектом');
+  for (const key of Object.keys(c.instructions)) {
+    if (!(key in defaults.instructions)) {
+      fail(`instructions.${key}: неизвестное поле (допустимо: ${Object.keys(defaults.instructions).join(', ')})`);
+    }
+  }
+  for (const key of ['default', 'brief']) {
+    const list = c.instructions[key] ?? [];
+    if (!Array.isArray(list)) fail(`instructions.${key}: список строк`);
+    if (list.some((item) => typeof item !== 'string' || !item.trim())) {
+      fail(`instructions.${key}: список непустых строк`);
+    }
+  }
+
   validateMemory(c.memory, fail);
   validateContext(c.context, fail);
   validateMap(c.map, fail);

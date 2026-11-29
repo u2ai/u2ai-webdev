@@ -23,6 +23,7 @@ import path from 'node:path';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { ENUMS } from '../config/constants.js';
 import { writeFileAtomic } from '../shared/house.js';
+import { skeletonFiles } from './skeleton.js';
 
 /** The kinds of a generation task. */
 export const GENERATION_KINDS = Object.freeze([...ENUMS.generationKinds]);
@@ -555,6 +556,7 @@ export function preparedScaffoldFiles({
     scriptLanguage = null,
     styleLanguage = null,
     markup = null,
+    tokens = [],
 } = {}) {
     const files = {};
     const manifest = buildPackageManifest({ kind, name, framework, scriptLanguage, styleLanguage, libraries: recommendations.libraries ?? [] });
@@ -594,6 +596,15 @@ export function preparedScaffoldFiles({
             files['package.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
         }
     }
+
+    // The skeleton of the source: the entry, the styles and the page. The roles of the
+    // writing extend them, and the guidance of the house stands inside them.
+    Object.assign(files, skeletonFiles({
+        kind,
+        framework,
+        stack: { script: scriptLanguage, style: styleLanguage, markup },
+        tokens,
+    }));
 
     return files;
 }

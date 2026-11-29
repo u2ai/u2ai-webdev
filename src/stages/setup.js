@@ -29,6 +29,7 @@ import { runRole } from '../roles/index.js';
 import { writeTextFile } from '../agent/fs-tools.js';
 import { saveDependency } from '../cli/install.js';
 import { preparedScaffoldFiles, writePreparedScaffold, SCAFFOLD_VERSIONS } from '../generate/scaffold.js';
+import { skeletonFiles } from '../generate/skeleton.js';
 import { runProgram } from '../agent/programs.js';
 import { architectureText } from './architect.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
@@ -117,18 +118,39 @@ export function hasEnvironment(data = {}) {
  * taste: the code writes the skeleton itself, with the stack of the architect, instead of
  * asking the model for it. A project that already has a manifest is left alone.
  *
- * @param {{ root: string, architecture?: object|null, kind?: string|null }} request
+ * **The skeleton of the source is written either way.** The manifest is the environment;
+ * the source — the entry, the styles, the page — is the place the roles of the writing
+ * extend. A project that has a manifest but no `src/main.js` still needs the skeleton of
+ * the source: без него роль письма начинает каждый файл с нуля, и имена расходятся.
+ *
+ * @param {{ root: string, architecture?: object|null, kind?: string|null, tokens?: object[] }} request
  * @returns {Promise<{ written: string[], skipped: string[], scaffolded: boolean }>}
  * @exports
  * @ai.hint io
  */
-export async function ensureScaffold({ root, architecture = null, kind = 'landing' } = {}) {
+export async function ensureScaffold({ root, architecture = null, kind = 'landing', tokens = [] } = {}) {
+    const stack = architecture?.stack ?? {};
     const exists = await stat(path.join(root, 'package.json'))
         .then((info) => info.isFile())
         .catch(() => false);
-    if (exists) return { written: [], skipped: ['package.json'], scaffolded: false };
 
-    const stack = architecture?.stack ?? {};
+    const scaffold = exists
+        ? { written: [], skipped: ['package.json'], scaffolded: false }
+        : { written: [], skipped: [], scaffolded: true };
+
+    // The skeleton of the source: it is written whether the manifest is there or not.
+    const source = skeletonFiles({
+        kind,
+        framework: stack.framework ?? 'vanilla',
+        stack: { script: stack.script ?? null, style: stack.style ?? null, markup: stack.markup ?? null },
+        tokens,
+    });
+    const written = await writePreparedScaffold(root, source);
+    scaffold.written.push(...written.written);
+    scaffold.skipped.push(...written.skipped);
+
+    if (exists) return { ...scaffold, scaffolded: false };
+
     const files = preparedScaffoldFiles({
         kind,
         name: path.basename(root),
@@ -136,9 +158,24 @@ export async function ensureScaffold({ root, architecture = null, kind = 'landin
         scriptLanguage: stack.script ?? null,
         styleLanguage: stack.style ?? null,
         markup: stack.markup ?? null,
+        tokens,
     });
+    // The source of the skeleton is already written: the manifest and the bundler are what
+    // is left of it.
+    delete files['src/main.js'];
+    delete files['src/main.ts'];
+    delete files['src/main.jsx'];
+    delete files['src/main.tsx'];
+    delete files['src/styles.scss'];
+    delete files['src/styles.css'];
+    delete files['src/styles.less'];
+    delete files['index.html'];
     const result = await writePreparedScaffold(root, files);
-    return { ...result, scaffolded: true };
+    return {
+        written: [...scaffold.written, ...result.written],
+        skipped: [...scaffold.skipped, ...result.skipped],
+        scaffolded: true,
+    };
 }
 
 /**

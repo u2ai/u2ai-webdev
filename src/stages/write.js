@@ -121,7 +121,9 @@ export async function writeStage({
         runContext,
         signal,
         context: {
-            stack: config?.stack ?? {},
+            // The stack of the architect, and not the stack of the конфига: архитектор
+            // решил, на чём написан проект, и структура проекта говорится по нему.
+            stack: architecture?.stack ?? config?.stack ?? {},
             styles,
             // Стили и код уже могут быть на диске — а могут и нет. Роль не ждёт
             // ни то, ни другое: она пишет по контракту, который сама и называет.

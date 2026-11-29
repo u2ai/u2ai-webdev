@@ -1209,7 +1209,9 @@ export async function runStepStage({
         };
     }
 
-    const design = inputs ? inputContext(inputs) : '';
+    // The stack of the project: the architect decided it, so the structure of the project
+    // is told the way the project really is.
+    const design = inputs ? inputContext(inputs, { stack: extra?.stack ?? null }) : '';
     // The reference of the design: the roles see the screenshot, not only the numbers.
     const reference = await readReferences(root, inputs?.references ?? []);
     warnings.push(...reference.warnings);

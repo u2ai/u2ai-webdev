@@ -1216,6 +1216,7 @@ A run reads the direction of the design from the project itself:
 | Input | What it gives |
 |---|---|
 | `--input <file>` | The essence of the task: the notes of the author of the task. |
+| `--brief <text>` | The instruction of the operator, in text. May be given many times. |
 | `--image <file>` | The picture of the task: it is staged in the project and becomes a reference. |
 | `DESIGN.md` | The intent of the design: the pages, the blocks, the tone. |
 | `measurements.json` | The measurements of the reference: the frames, the gaps, the sizes. |
@@ -1258,6 +1259,23 @@ relative to the root of the project. A file that is not there is a warning, not 
 
 A file of the essence may be a template: the placeholder `{{message}}` is replaced with the
 task of the run, so the notes and the task live in one file and the file is not written twice.
+
+The instruction of the operator is the flag `--brief`: the same essence of the task, but
+written right in the command, in text. It may be given many times, and every instruction
+is read by the roles before they work. It does not replace the stock instruction of the
+house — it is added to it.
+
+The house says several things on its own, and the roles read them before they work: the
+**structure of the project** — where the files live and what each directory is for — and
+the **rules of the craft**, what every file of the project has to be. They are the house's
+own voice, and a project may replace them (`config.instructions.default`); to have the
+house say nothing at all, set it to `false`.
+
+The order of the three is the order of the authority: the house says how the work is done,
+the project says the rules of its own house (`AGENTS.md`, `CLAUDE.md`, `.rules/`), and the
+operator says what this work is. The operator outranks the project, and the project
+outranks the house — but the operator **adds** to the house instruction instead of
+replacing it.
 
 ```markdown
 {{message}}
