@@ -28,6 +28,7 @@ import { architectureText } from './architect.js';
 import { runStepStage } from './step.js';
 import { picturesStage } from './pictures.js';
 import { vectorStage, preparedVectorPlan, splitVectorSteps, polishSvgFiles } from './vector.js';
+import { inspectAssets, assetsToDraw, assetInspection, lookAtAssets } from './assets-inspect.js';
 import { placedAssets } from './assets.js';
 import { readAssets, writeAssets } from './assets.js';
 import { assetFiles } from './assets.js';
@@ -98,6 +99,37 @@ export async function graphicsStage({
 
     // Вторая половина: рисунки и раскладка. Роль `artist` делает и то, и другое.
     const vectors = await assetFiles(root, plan);
+
+    // **Взгляд перед рисунком.** Младшая модель смотрит, что уже есть на диске, и говорит,
+    // что надо нарисовать. Старшая модель подключается только к тому, что взгляд назвал
+    // нужным: платить ей за осмотр — расточительство, а решать до взгляда — ошибка.
+    const inspection = await inspectAssets(root, pictures, vectors);
+    const toDraw = assetsToDraw(inspection);
+
+    // Взгляд **модели**, а не только кода: она смотрит на диск своими глазами и
+    // говорит, что она там нашла. Её ответ — основа решения; код — только проверка.
+    const looked = await lookAtAssets({
+        client,
+        config,
+        root,
+        task,
+        plan,
+        pictures,
+        vectors,
+        runId: id,
+        notify,
+        env,
+        signal,
+        runContext,
+        input,
+    });
+    if (looked.warnings.length) warnings.push(...looked.warnings);
+    // Ответ модели — источник истины: он может увидеть то, чего не знает код.
+    const toDrawFromModel = looked.toDraw.length ? looked.toDraw : toDraw;
+    if (looked.toDraw.length && looked.toDraw.length !== toDraw.length) {
+        warnings.push(`Взгляд модели и разбор кода разошлись: код нашёл ${toDraw.length}, модель — ${looked.toDraw.length}.`);
+    }
+
     const prepared = preparedVectorPlan(plan, pictures);
     // **Раскладка — тоже шаг художника.** Вырезки лежат в `assets/import/` и ждут, пока
     // их положат на места, что ссылается разметка. Раньше шага раскладки не было вовсе:
@@ -105,10 +137,22 @@ export async function graphicsStage({
     // осталась мёртвым кодом. Картинки лежали в `import/` и никто их не клал — а стадия
     // говорила «ассеты не перемещены».
     const placement = placementStep(pictures, vectors, assetsDir);
+    // Шаги рисунка — только те, что взгляд назвал нужными: нарисованное и вырезанное
+    // рисовать не надо.
+    const drawing = splitVectorSteps(prepared.plan)?.steps ?? [];
+    const drawingSteps = toDrawFromModel.length
+        ? drawing.map((step) => ({
+            ...step,
+            files: (Array.isArray(step?.files) ? step.files : []).filter((file) => toDrawFromModel.includes(String(file ?? '').trim().replace(/\\/g, '/'))),
+        })).filter((step) => step.files.length)
+        : [];
     const work = {
         ...(prepared.plan ?? {}),
-        steps: [...(splitVectorSteps(prepared.plan)?.steps ?? []), ...(placement ? [placement] : [])],
+        steps: [...drawingSteps, ...(placement ? [placement] : [])],
     };
+    if (!drawingSteps.length) {
+        warnings.push('Графика шага уже на диске или вырезана из референса: рисовать нечего.');
+    }
 
     const result = await runStepStage({
         client,
@@ -131,6 +175,9 @@ export async function graphicsStage({
             pictures,
             vectors,
             assetsDir,
+            // Взгляд: что уже есть и что надо нарисовать. Роль читает это, а не ищет.
+            inspection: looked.text || assetInspection(inspection),
+            toDraw: toDrawFromModel,
         },
         stage: 'graphics',
     });

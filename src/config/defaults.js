@@ -163,6 +163,9 @@ export const defaults = {
       // reads and advises — the files are written by the role of the step — but the
       // advice is worth the head of the family: it is the thinking that saves the work.
       advisor: 'family:gpt',
+      // The inspector looks and answers: it is the cheap half of the work. Смотреть, что
+      // уже есть, — дело младшей модели; рисовать — старшей.
+      inspector: 'family:gpt',
     },
     /**
      * The ladders of the ranks of the models of the house in their families.
@@ -177,6 +180,26 @@ export const defaults = {
      * with the same model of the house.
      */
     ranks: {
+      /**
+       * Лестницы рангов **по виду работы**.
+       *
+       * Вид файла говорит, какая работа идёт, и работа определяет модель. Шаг со стилями
+       * идёт на старшую модель семейства (`gpt-6.2-sol`), а шаг со скриптом — на младшую
+       * (`gpt-6.1-terra`): страница стоит дороже скрипта, и ошибка в ней видна сразу.
+       *
+       * Лестница вида **сильнее** лестницы роли: роль `builder` пишет и то, и другое, и
+       * вид решает, какой моделью она пишет этот кусок.
+       *
+       * `xhigh` и `xhigh` — нет: первый ранг — старшая модель, второй — младшая, и
+       * младшая **полирует** написанное, а не пишет его заново.
+       */
+      kinds: {
+        style: [1, 0],
+        markup: [1,  0],
+        code: [0],
+        svg: [1, 0],
+        image: [0],
+      },
       roles: {
         styler: [0], // [1, 0],
         // Роль, что делает графику: старшая модель на работе и младшая на полировке.
@@ -203,6 +226,11 @@ export const defaults = {
         // — на **первую** модель семейства, то есть на младшую. Советник без лестницы
         // сел бы на `gpt-6.1-terra`, и совет был бы пустым.
         advisor: [1],
+        // The inspector looks and answers: it decides nothing and draws nothing. It is the
+        // **cheap** half of the work — смотреть, что уже есть, младшей модели, а рисовать
+        // старшей. Роль без лестницы ответила бы на модель прогона, а та — на первую
+        // модель семейства, то есть на младшую: это и нужно, но по явной просьбе.
+        inspector: [0],
       },
       /**
        * The ladders of the ranks of the stages.

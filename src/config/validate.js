@@ -100,11 +100,12 @@ function validateHouse(house, fail, config) {
   const ranks = house.ranks;
   if (!isRecord(ranks)) fail(`${where}.ranks должен быть объектом`);
   for (const key of Object.keys(ranks)) {
-    if (!['roles', 'stages'].includes(key)) fail(`${where}.ranks.${key}: неизвестное поле (допустимо: roles | stages)`);
+    if (!['roles', 'stages', 'kinds'].includes(key)) fail(`${where}.ranks.${key}: неизвестное поле (допустимо: roles | stages | kinds)`);
   }
   // Лестница рангов принадлежит роли, но и стадия может иметь свою: у роли может быть
-  // несколько стадий, и у каждой — своя лестница моделей.
-  for (const part of ['roles', 'stages']) {
+  // несколько стадий, и у каждой — своя лестница моделей. И вид работы может иметь свою:
+  // шаг со стилями идёт на старшую модель, а шаг со скриптом — на младшую.
+  for (const part of ['roles', 'stages', 'kinds']) {
     const map = ranks[part];
     if (map === undefined) continue;
     if (!isRecord(map)) fail(`${where}.ranks.${part} должен быть объектом`);

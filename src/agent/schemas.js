@@ -229,6 +229,15 @@ export const SCHEMAS = Object.freeze({
         recommendations: arr(str('What to do next.'), 'What has to happen next.'),
     }),
 
+    inspection: strictObject({
+        summary: str('What the project already has, in one or two sentences.'),
+        graphics: arr(strictObject({
+            path: str('The path of the graphic, relative to the root of the project.'),
+            state: str('One of: drawn, prepared, missing.'),
+            reason: str('Why it is in that state: the file is there, or the cut-out of the reference is there.'),
+        }), 'The state of every graphic of the step.'),
+    }),
+
     advice: strictObject({
         summary: str('The advice in one or two sentences: what this step should do and how.'),
         // The advice itself: what is worth doing, and in what order. An empty list is an

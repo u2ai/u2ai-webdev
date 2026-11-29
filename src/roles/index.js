@@ -35,12 +35,14 @@
 
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
 import { assetPart, scrubDataUrls, sniffType } from '../shared/data-urls.js';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 import { resolveInside } from '../agent/paths.js';
 import { schemaFor, schemaProblems, schemaText } from '../agent/schemas.js';
 import { buildSkillInstructions, discoverSkills, skillsForRole } from '../agent/skills.js';
-import { documentationForRole } from '../agent/docs.js';
-import { sourcesBlock } from '../agent/sources.js';
+import { documentationFor, documentationForRole } from '../agent/docs.js';
+import { sourcesBlock, sourcesBlockFor } from '../agent/sources.js';
+import { standardsForKind, skillsForRole as skillsFor, contextBlocks } from './context-fit.js';
 import { createToolset } from '../agent/tools.js';
 import { toolSpecs as buildToolSpecs } from '../agent/tool-specs.js';
 import { createSubagentSpawner, subagentGateNote } from '../agent/subagent.js';
@@ -62,6 +64,7 @@ import * as scanner from './scanner.js';
 import * as planner from './planner.js';
 import * as architect from './architect.js';
 import * as advisor from './advisor.js';
+import * as inspector from './inspector.js';
 import * as director from './director.js';
 import * as coder from './coder.js';
 import * as builder from './builder.js';
@@ -86,6 +89,7 @@ export const ROLES = Object.freeze({
     planner,
     architect,
     advisor,
+    inspector,
     director,
     coder,
     builder,
@@ -215,6 +219,44 @@ export function wordsOfAnswer(answer) {
         String(data?.notes ?? ''),
     ];
     return parts.filter(Boolean).join('\n');
+}
+
+/**
+ * The files of the step that are not on the disk yet.
+ *
+ * Пока такой файл есть, работа роли **не кончена**: она пишет, а не полирует. Раньше
+ * полировка начиналась после первого же написанного файла — и роль, дописав первую
+ * половину шага, лишалась инструментов записи и уже не могла дописать вторую.
+ *
+ * The file is looked for on the disk and in the memory of the run: файл, который роль
+ * написала, но который ещё не дошёл до диска, тоже считается написанным.
+ *
+ * @param {string} root the working directory of the project
+ * @param {string[]} files the files of the step
+ * @param {{ written?: string[], memory?: object|null }} [options]
+ * @returns {Promise<string[]>} the files that are not there yet
+ * @exports
+ * @ai.hint io
+ */
+export async function filesMissing(root, files = [], { written = [], memory = null } = {}) {
+    const done = new Set((Array.isArray(written) ? written : [])
+        .map((item) => String(item ?? '').trim().replace(/\\/g, '/'))
+        .filter(Boolean));
+    const missing = [];
+    for (const rel of Array.isArray(files) ? files : []) {
+        const name = String(rel ?? '').trim().replace(/\\/g, '/');
+        if (!name) continue;
+        if (done.has(name)) continue;
+        const found = await stat(path.join(root, name))
+            .then((info) => info.isFile() || info.isDirectory())
+            .catch(() => false);
+        if (found) continue;
+        // The file may be in the memory of the run: the role wrote it, and it has not
+        // reached the disk yet.
+        if (await memory?.has?.(name)) continue;
+        missing.push(name);
+    }
+    return missing;
 }
 
 /**
@@ -499,7 +541,7 @@ export function resolveRole(role, config = {}, { stage = null, phase = 'work', k
     const context = pick('context', null);
     // The ladder of the ranks of the role in its family: the stage may walk its own ladder,
     // the role of the house keeps the ladder of the house.
-    const path = rankPathFor(config, key, stage);
+    const path = rankPathFor(config, key, stage, kind);
     // The reference of the model: the place in the house, not the model itself. The model is
     // resolved again for every phase of the work — see `runRole`.
     const ref = ownModel ?? houseModelRef(key, config) ?? fallbackModel ?? (config?.model ?? null);
@@ -563,15 +605,31 @@ export function rankFor(path, phase = 'work') {
  * @param {object|null} config
  * @param {string} role the name of the role
  * @param {string} [stage] the name of the stage
+ * @param {string} [kind] the kind of the work: `style`, `markup`, `code`, `svg`, `image`
  * @returns {number[]|null}
  * @exports
  * @ai.hint pure
  */
-export function rankPathFor(config, role, stage = null) {
+export function rankPathFor(config, role, stage = null, kind = null) {
     const ranks = config?.house?.ranks;
     if (!ranks || typeof ranks !== 'object') return null;
     const key = String(role ?? '').trim().toLowerCase();
     const where = String(stage ?? '').trim().toLowerCase();
+    // **Вид работы сильнее роли.** Шаг со стилями идёт на старшую модель семейства, а
+    // шаг со скриптом — на младшую: страница стоит дороже скрипта, и ошибка в ней видна
+    // сразу. Роль `builder` пишет и то, и другое, и вид решает, какой моделью она пишет
+    // этот кусок.
+    //
+    // Исключение — **осмотр**: он смотрит, а не работает. Его лестница — всегда хвост
+    // семейства, и вид работы не может её поднять: платить старшей модели за осмотр —
+    // расточительство, и именно это осмотр и делает.
+    if (key !== 'inspector') {
+        const what = String(kind ?? '').trim().toLowerCase();
+        if (what) {
+            const byKind = rankPath(ranks.kinds?.[what]);
+            if (byKind) return byKind;
+        }
+    }
     // Лестница стадии сильнее лестницы роли: контракт пишет старшая модель, а полную
     // работу ведёт младшая — и это решение стадии, а не роли.
     if (where) {
@@ -599,49 +657,67 @@ export async function buildInstructions({ role, config = {}, context = {}, root 
     const definition = ROLES[key];
     if (!definition) throw new Error(`Неизвестная роль: ${role}`);
 
-    const blocks = [];
+    // **Вид работы** — по файлам шага: он решает, какие стандарты и какие инструменты
+    // роли нужны, и какая модель отвечает.
+    const stepFiles = Array.isArray(context?.step?.files)
+        ? context.step.files.map((item) => String(item ?? '').trim()).filter(Boolean)
+        : [];
+    const kinds = kindsOf(stepFiles);
+    const kind = kinds.size ? [...kinds][0] : null;
+
+    // Блоки собираются по частям, а не по порядку: нужное — в начало, справка — в конец.
+    const parts = [];
     // The config travels with the context of the role: the roles that work with the page
     // need to know the address of it and the width of the design.
     const prompt = definition.instructions({ ...context, config });
-    if (prompt) blocks.push(prompt);
+    if (prompt) parts.push({ id: 'craft', text: prompt });
 
     // The contract of the answer travels in the prompt as well: a gateway that ignores the
     // JSON-schema rule of the API still shows the model the names of the fields.
     const contract = schemaText(schemaFor(definition.schema ?? ''));
-    if (contract) blocks.push(contract);
+    if (contract) parts.push({ id: 'contract', text: contract });
 
     const extra = config?.roles?.[key]?.instructions ?? config?.roles?.default?.instructions ?? null;
-    if (extra) blocks.push(`## Extra instructions\n${String(extra).trim()}`);
+    if (extra) parts.push({ id: 'craft', text: `## Extra instructions\n${String(extra).trim()}` });
 
-    const documentation = documentationForRole(config, key);
-    if (documentation) blocks.push(`## Standards\n${documentation}`);
+    // **Стандарты — по виду работы.** Роль, которая пишет только таблицу стилей, не
+    // получает стандарты про разметку и доступность: они про другое, и они стоят десять
+    // тысяч символов, которые модель читает зря.
+    const sources = kind ? standardsForKind(kind) : null;
+    const documentation = sources
+        ? documentationFor(sources)
+        : documentationForRole(config, key);
+    if (documentation) parts.push({ id: 'standards', text: `## Standards\n${documentation}` });
 
     // The pages behind the standards: the role opens one when the task calls for it.
-    const sources = sourcesBlock(config, key);
-    if (sources) blocks.push(`## Documentation sources\n${sources}`);
+    const pages = sources ? sourcesBlockFor(config, sources) : sourcesBlock(config, key);
+    if (pages) parts.push({ id: 'sources', text: `## Documentation sources\n${pages}` });
 
     const packs = await skillsForRole({
         dir: config?.skills?.dir ?? null,
         role: key,
         env,
     });
-    if (packs) blocks.push(packs);
+    if (packs) parts.push({ id: 'skills', text: packs });
 
+    // **Каталог скиллов — по роли и по виду работы.** Все двадцать четыре пака — это
+    // десять тысяч символов, и они стояли **в конце** контекста, прямо перед работой.
     const skills = await discoverSkills(root, {
         extraDirs: config?.skills?.dir ? [config.skills.dir] : [],
         env,
     });
-    const list = buildSkillInstructions(skills);
-    if (list) blocks.push(list);
+    const mine = skillsFor(skills, key, kind);
+    const list = buildSkillInstructions(mine);
+    if (list) parts.push({ id: 'skills', text: list });
 
     // The memory of the project: the roles that have the tool ask it before they decide.
-    if (definition.tools.includes('call_ai_memory')) blocks.push(memoryNote());
+    if (definition.tools.includes('call_ai_memory')) parts.push({ id: 'memory', text: memoryNote() });
 
     // The brief of the context of the run: what this run already knows.
     const brief = typeof runContext?.brief === 'function' ? runContext.brief() : '';
-    if (brief) blocks.push(brief);
+    if (brief) parts.push({ id: 'brief', text: brief });
 
-    return blocks.join('\n\n');
+    return contextBlocks(parts).map((part) => part.text).join('\n\n');
 }
 
 /**
@@ -1638,7 +1714,22 @@ export async function runRole({
         // The work of the role is done: the files are on the disk. The next turns are the
         // polish of what is written — the tail of the ladder of the role. A role that has
         // to write again goes back to the head: the model of the house is not lost for good.
-        if (writes.length && phase === 'work') {
+        //
+        // **Полировка начинается только когда написано всё.** Раньше она начиналась
+        // после первого же файла: роль писала `styles.scss`, и тут же лишалась
+        // инструментов записи — а потом читала то, что написала, и уже не могла
+        // ничего поправить. Гейт записи при этом оставался открытым, и роль читала
+        // «впустую»: инструменты записи у неё уже были отняты.
+        //
+        // Полировка — это дело, когда работа кончена. Пока у роли есть файлы, которые она
+        // ещё должна написать, она **пишет**, и модель остаётся старшей.
+        const unfinished = wantedFiles.length
+            ? await filesMissing(root, wantedFiles, {
+                written: writes.map((call) => String(call?.arguments?.path ?? '')),
+                memory: runContext?.memory ?? null,
+            })
+            : [];
+        if (writes.length && phase === 'work' && !unfinished.length) {
             phase = 'polish';
             notify({
                 type: 'role.model',

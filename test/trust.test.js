@@ -32,6 +32,7 @@ test('the house has a model of its own for the roles that need one', () => {
         markup: 'family:gpt',
         coder: 'family:gpt',
         advisor: 'family:gpt',
+        inspector: 'family:gpt',
     });
     // The path of the styler is [1, 0]: the Sol writes the styles.
     assert.equal(houseModel('styler', configFor()), 'openai/gpt-6.1-terra');

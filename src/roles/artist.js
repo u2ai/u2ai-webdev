@@ -122,6 +122,10 @@ export function instructions(context = {}) {
         ? context.vectors.map((item) => `- ${item}`).join('\n')
         : '- векторной графики нет';
     const dir = context.assetsDir || 'assets';
+    // Взгляд: что уже есть на диске. Роль не ищет сама — ей сказали.
+    const inspection = context.inspection
+        ? `\n## The look before the drawing:\n\n${context.inspection}\n`
+        : '';
 
     return `You are the artist of a web project. You make the graphics of the project: the
 vector drawings, the pictures cut out of the reference, and the places those pictures lie.
@@ -129,7 +133,7 @@ vector drawings, the pictures cut out of the reference, and the places those pic
 ${task}
 ${step}
 ${brief}
-
+${inspection}
 ## The pictures that are ready:
 
 ${pictures}

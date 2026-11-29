@@ -135,8 +135,8 @@ test('a role that has to write again goes back to the head of the ladder', async
         requireFiles: true,
     });
 
-    // The head of the ladder answers while the role writes...
-    assert.equal(requests[0].model, 'openai/gpt-6.1-terra');
+    // The head of the ladder answers while the role writes: стили пишет старшая модель.
+    assert.equal(requests[0].model, 'openai/gpt-6.2-sol');
     // ...and the tail answers the polish of what is on the disk.
     assert.equal(requests.at(-1).model, 'openai/gpt-6.1-terra');
 });
@@ -173,7 +173,8 @@ test('the panel of the operator follows the model that works', async () => {
     });
 
     const models = seen.map((item) => item.model).filter(Boolean);
-    assert.equal(models[0], 'openai/gpt-6.1-terra', `the panel says ${models.join(', ')}`);
+    // The panel says the model of the work: стили пишет старшая модель семейства.
+    assert.equal(models[0], 'openai/gpt-6.2-sol', `the panel says ${models.join(', ')}`);
     // The files are on the disk: the polish is the tail of the ladder, and the panel says so.
     assert.ok(models.includes('openai/gpt-6.1-terra'), `the panel says ${models.join(', ')}`);
 });
