@@ -92,7 +92,9 @@ export const TOOL_SPECS = Object.freeze({
         configKey: 'write',
         description: 'Change the lines of a file by their numbers. The patch carries only the lines that change — '
             + 'the whole file is not sent and not rewritten. The edits go from the bottom of the file up, so the '
-            + 'numbers of the other lines stay the numbers they were.',
+            + 'numbers of the other lines stay the numbers they were. '
+            + 'The numbers come from `find_line`: it tells you the line of the place, and the patch takes it. '
+            + 'Never count the lines yourself — a number you counted is a number you got wrong.',
         parameters: {
             type: 'object',
             properties: {
@@ -103,7 +105,7 @@ export const TOOL_SPECS = Object.freeze({
                     items: {
                         type: 'object',
                         properties: {
-                            startLine: int('The first line of the range, 1-based.'),
+                            startLine: int('The first line of the range, 1-based. Take it from `find_line`.'),
                             endLine: int('The last line of the range, inclusive. The same as startLine for one line.'),
                             text: str('The new text of the range. An empty text deletes the lines.'),
                         },

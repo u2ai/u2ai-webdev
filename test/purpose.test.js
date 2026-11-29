@@ -59,9 +59,9 @@ test('the block of a purpose carries the purpose and its guides', () => {
 
 test('the effort of a kind of file is known, and the config may change it', () => {
     const config = { reasoning: { effort: 'high' } };
-    assert.equal(kindEffortFor({ config, kind: 'style' }), 'high');
-    assert.equal(kindEffortFor({ config, kind: 'code' }), 'medium');
-    assert.equal(kindEffortFor({ config, kind: 'markup' }), 'medium');
+    assert.equal(kindEffortFor({ config, kind: 'style' }), 'xhigh');
+    assert.equal(kindEffortFor({ config, kind: 'code' }), 'xhigh');
+    assert.equal(kindEffortFor({ config, kind: 'markup' }), 'xhigh');
     assert.equal(kindEffortFor({ config, kind: 'image' }), 'low');
     assert.equal(kindEffortFor({ config, kind: 'nothing' }), null);
 
@@ -69,5 +69,5 @@ test('the effort of a kind of file is known, and the config may change it', () =
     assert.equal(kindEffortFor({ config: own, kind: 'style' }), 'xhigh');
     assert.equal(kindEffortFor({ config: own, kind: 'code' }), 'low');
     // Вид, которого нет в профиле, берёт встроенное значение.
-    assert.equal(kindEffortFor({ config: own, kind: 'markup' }), 'medium');
+    assert.equal(kindEffortFor({ config: own, kind: 'markup' }), 'xhigh');
 });

@@ -24,11 +24,16 @@ import { filesFromCriteria } from '../src/stages/plan.js';
 import { defaults } from '../src/config.js';
 
 test('the effort of the role follows the kind of the file', () => {
-    // Таблица стилей требует больше мысли, чем скрипт.
+    // Таблица стилей требует больше мысли, чем скрипт: стиль стоит на контракте
+    // токенов, и ошибка в нём видна сразу.
     const style = resolveRole('builder', defaults, { stage: 'write', phase: 'work', kind: 'style' });
     const code = resolveRole('builder', defaults, { stage: 'write', phase: 'work', kind: 'code' });
-    assert.equal(style.effort, 'high');
-    assert.equal(code.effort, 'medium');
+    const picture = resolveRole('builder', defaults, { stage: 'write', phase: 'work', kind: 'image' });
+    // Роль просит `xhigh` (`stageEffort`), и вид работы может только понизить просьбу.
+    assert.equal(style.effort, 'xhigh');
+    assert.equal(code.effort, 'xhigh');
+    // Картинка — не код: вид работы понижает усилие.
+    assert.equal(picture.effort, 'low');
 });
 
 test('the schema of the answer follows the kind of the file', () => {

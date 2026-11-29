@@ -87,9 +87,13 @@ test('the effort of the work follows the kind of the file', () => {
     // Таблица стилей — работа, что требует больше мысли, чем скрипт.
     const styles = resolveRole('builder', config, { stage: 'write', kind: 'style' });
     const code = resolveRole('builder', config, { stage: 'write', kind: 'code' });
-    assert.equal(styles.effort, 'high');
-    assert.equal(code.effort, 'medium');
-    assert.ok(styles.effort !== code.effort, 'стили и код отвечают с разной планкой');
+    // Роль письма просит `xhigh` (`stageEffort`), и вид работы может только понизить
+    // просьбу — а не перебить её.
+    assert.equal(styles.effort, 'xhigh');
+    assert.equal(code.effort, 'xhigh');
+    // Картинка — не код: вид работы понижает усилие.
+    const picture = resolveRole('builder', config, { stage: 'write', kind: 'image' });
+    assert.equal(picture.effort, 'low');
 });
 
 test('the ladder of the stage wins over the ladder of the role', () => {

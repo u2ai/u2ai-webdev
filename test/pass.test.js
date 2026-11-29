@@ -133,10 +133,9 @@ test('the effort follows the kind of the file, not the stage', () => {
     const styles = effortFor({ config, role: 'builder', kind: 'style' });
     const code = effortFor({ config, role: 'builder', kind: 'code' });
     const markup = effortFor({ config, role: 'builder', kind: 'markup' });
-    assert.equal(styles, 'high');
-    assert.equal(code, 'medium');
-    assert.equal(markup, 'medium');
-    assert.ok(styles !== code, 'стили и код отвечают с разной планкой');
+    assert.equal(styles, 'xhigh');
+    assert.equal(code, 'xhigh');
+    assert.equal(markup, 'xhigh');
 
     // Потолок прогона — потолок: усилие вида не поднимает его выше.
     const low = structuredClone(defaults);

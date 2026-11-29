@@ -73,6 +73,11 @@ export const BUILDER_RULES = [CORE, `#### The rules that hold for every file
 - Change only what has to change. The number of the line is the address of a place: find
   it with \`find_line\`, read that range with \`read_file\`, change that range with
   \`patch_file\`. Never rewrite a whole file to change one line.
+- **Never count the lines of a file yourself.** A number you counted is a number you got
+  wrong — and the patch does not land. The number of the line comes from \`find_line\`: it
+  finds the place and tells you the number. The same holds for the code you need as it is:
+  take it with \`copy_code\`, which finds the declaration by its name and gives you its
+  text, byte for byte.
 - **Never retell the code of the project from memory.** A retelling is a different code: the
   names drift, the body shrinks, the details are invented. When you need the code of the
   project as it is — to move it, to adapt it, to put it in another file — take it with

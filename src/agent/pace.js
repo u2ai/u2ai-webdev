@@ -47,14 +47,22 @@ export const STAGE_OF_ROLE = Object.freeze({
  * The kind of the file is known before the first turn: the step names the files it
  * touches, and the extension of a file says what craft it needs.
  *
+ * **Это потолок вида работы, а не его просьба.** Роль просит своё (`stageEffort`), а вид
+ * может **только понизить** его: картинка не требует мысли скрипта. Раньше вид работы
+ * перебивал роль целиком — и `xhigh`, который просят пишущие роли, не доходил до модели
+ * нигде.
+ *
+ * **Таблица стилей просит `xhigh`.** Стиль стоит на контракте токенов и на canvas
+ * страницы: ошибка в нём стоит дороже, чем ошибка в скрипте, и видна сразу.
+ *
  * The profile lives in the config (`reasoning.kindEffort`) and may change any of them.
  * @type {Readonly<Record<string, string>>}
  * @exports
  */
 export const KIND_EFFORT = Object.freeze({
-    style: 'high',
-    markup: 'medium',
-    code: 'medium',
+    style: 'xhigh',
+    markup: 'xhigh',
+    code: 'xhigh',
     svg: 'medium',
     image: 'low',
 });
@@ -248,18 +256,36 @@ export function lowerEffort(first, second) {
  * The profile of the stages says what a stage asks for; `reasoning.effort` is the budget
  * of the run: a stage never works above it. An effort set for the role itself
  * (`roles.<role>.effort`) is taken as it is.
- * @param {{ config?: object, role?: string|null, effort?: string|null, stage?: string|null }} request
+ *
+ * **Роль просит — вид работы уточняет.**
+ *
+ * Раньше вид работы побеждал: `byKind ?? stageEffortFor(...)`. Значит `xhigh`, который
+ * просит роль в `stageEffort`, **никогда не доходил до роли** — вид файла его перебивал,
+ * и `xhigh` не включался нигде. Это тот же класс ошибки, что и с мёртвыми ролями в
+ * `house.models`: значение стоит в конфиге, читается правильно — и не влияет ни на что.
+ *
+ * Теперь: роль просит своё, а вид работы его **понижает**, если работа проще.
+ * Таблица стилей просит `xhigh` — и она и получает `xhigh`; скрипт просит `high`, и он
+ * получает `high`. Разница между видами **остаётся**: она видна, когда у роли нет
+ * отдельной просьбы, и она не съедается, когда просьба есть.
+ *
+ * @param {{ config?: object, role?: string|null, effort?: string|null, stage?: string|null,
+ *   kind?: string|null }} request
  * @returns {string|null}
  * @exports
  * @ai.hint pure
  */
 export function effortFor({ config = {}, role = null, effort = null, stage = null, kind = null } = {}) {
     const ceiling = config?.reasoning?.effort ?? null;
-    // Вид файла говорит, сколько мысли работа требует. Таблица стилей — больше,
-    // скрипт — меньше. Это сильнее стадии: работа идёт по файлам, а не по фазам.
+    // Что просит роль: её собственная просьба (`roles.<role>.effort`) побеждает всё.
+    const own = String(effort ?? '').trim();
+    if (own) return own;
+    const byRole = stageEffortFor({ config, role, stage });
+    // Вид работы уточняет просьбу роли: он может понизить её (картинка — не код), но не
+    // поднять выше того, что роль уже попросила.
     const byKind = kindEffortFor({ config, kind });
-    const asked = byKind ?? stageEffortFor({ config, role, stage });
-    const base = effort ?? (asked ? lowerEffort(asked, ceiling) : ceiling);
+    const asked = byRole && byKind ? lowerEffort(byRole, byKind) : (byRole ?? byKind);
+    const base = asked ? lowerEffort(asked, ceiling) : ceiling;
     if (!base) return null;
     const pace = resolvePace({ config, role, stage });
     const key = stage ?? (role ? STAGE_OF_ROLE[role] : null);

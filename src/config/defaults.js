@@ -259,8 +259,13 @@ export const defaults = {
     /**
      * The ceiling of the reasoning effort of the run. A stage asks for the effort it
      * needs (`reasoning.stageEffort`), but never works above this ceiling.
+     *
+     * **Потолок — это `xhigh`, а не `high`.** Роли письма просят `xhigh`
+     * (`stageEffort`), и потолок `high` срезал их до `high` — то есть просьба роли не
+     * доходила до модели вовсе. Потолок должен быть **выше** просьбы, иначе он не
+     * потолок, а приказ.
      */
-    effort: 'high',
+    effort: 'xhigh',
     summary: 'auto',
     mode: null,
     /**

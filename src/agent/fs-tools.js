@@ -495,9 +495,20 @@ export async function patchFile({
         const start = Number(edit?.startLine ?? edit?.start ?? 0);
         const end = Number(edit?.endLine ?? edit?.end ?? start);
         const text = typeof edit?.text === 'string' ? edit.text : '';
-        if (!Number.isSafeInteger(start) || start < 1) throw new Error('Патч: строка начала должна быть числом от 1.');
+        if (!Number.isSafeInteger(start) || start < 1) {
+            throw new Error(`Патч: строка начала должна быть числом от 1. В файле ${rel} строк: ${lines.length}. `
+                + 'Найдите нужное место инструментом `find_line` и возьмите его номер оттуда.');
+        }
         if (!Number.isSafeInteger(end) || end < start) throw new Error(`Патч: диапазон строк ${start}-${end} неверен.`);
-        if (end > lines.length) throw new Error(`Патч: строки ${start}-${end} нет в файле (в файле ${lines.length} строк).`);
+        if (end > lines.length) {
+            // The number of the line is wrong: the model counted the lines of another
+            // file, or of an earlier version of this one. The refusal says **where the
+            // place actually is** — otherwise the role has nothing to do but to guess
+            // another number, and the patch never lands.
+            throw new Error(`Патч: строки ${start}-${end} нет в файле (в файле ${lines.length} строк). `
+                + `Найдите нужное место инструментом \`find_line\` — он отдаёт номер строки, `
+                + 'и возьмите диапазон оттуда.');
+        }
         prepared.push({ start, end, text });
     }
     // The numbers of the lines that were not touched stay the numbers they had: the edits go
