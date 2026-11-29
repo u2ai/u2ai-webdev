@@ -35,7 +35,7 @@ export const schema = 'inspection';
  * Только чтение: осмотр ничего не меняет.
  */
 export const tools = [
-    'list_files', 'read_file', 'search_files',
+    'list_files', 'read_file', 'search_files', 'image_size',
 ];
 
 /** How many turns the role may spend. */

@@ -27,6 +27,7 @@ import { resolveInside } from '../agent/paths.js';
 import { architectureText } from './architect.js';
 import { runStepStage } from './step.js';
 import { optimizeSvg, validateSvg } from '../vector/svg.js';
+import { pictureSize } from '../agent/image-size.js';
 
 /** Роль, чьи шаги исполняет эта стадия. */
 export const role = 'artist';
@@ -83,38 +84,71 @@ export function splitVectorSteps(plan = null) {
  * @exports
  * @ai.hint io
  */
-export async function polishSvgFiles({ root, files = [], overwrite = true } = {}) {
+export async function polishSvgFiles({ root, files = [], overwrite = true, sources = [] } = {}) {
     const polished = [];
     const broken = [];
     const warnings = [];
 
+    // **Вектор должен быть того же размера, что и то, из чего он сделан.** В прогоне
+    // `P3RE` вырезка `award-badge.png` была 220×220, а вектор из неё вышел 816×816 —
+    // втрое больше. Страница размерит картинку по CSS, и объект разъехался: это и был
+    // тот самый сломанный SVG.
+    //
+    // Причина — в мосте `ai-image`: он рисует вектор в своём собственном пространстве.
+    // Дом сравнивает размеры и говорит об этом прямо, а не молча чинит.
+    const byName = new Map();
+    for (const source of Array.isArray(sources) ? sources : []) {
+        const rel = String(source?.file ?? '').trim().replace(/\\/g, '/');
+        if (!rel) continue;
+        byName.set(path.posix.basename(rel).replace(/\.[^.]+$/, '').toLowerCase(), rel);
+    }
+
     for (const rel of Array.isArray(files) ? files : []) {
-        const path = String(rel ?? '').trim();
-        if (!path || !/\.svg$/i.test(path)) continue;
-        const text = await resolveInside(root, path)
+        // Имя переменной — `file`, а не `path`: модуль `path` нужен рядом, и тень его
+        // съедала.
+        const file = String(rel ?? '').trim();
+        if (!file || !/\.svg$/i.test(file)) continue;
+        const text = await resolveInside(root, file)
             .then(({ abs }) => readFile(abs, 'utf8'))
             .catch(() => null);
         if (text === null) {
-            warnings.push(`Файл ${path} не найден.`);
+            warnings.push(`Файл ${file} не найден.`);
             continue;
         }
         const check = validateSvg(text);
         if (!check.ok) {
-            broken.push({ path, errors: check.errors });
+            broken.push({ path: file, errors: check.errors });
             continue;
         }
-        warnings.push(...check.warnings.map((item) => `${path}: ${item}`));
+        warnings.push(...check.warnings.map((item) => `${file}: ${item}`));
+
+        // The size of the vector against the size of the picture it was made of.
+        const stem = path.posix.basename(file).replace(/\.[^.]+$/, '').toLowerCase();
+        const source = byName.get(stem) ?? null;
+        if (source) {
+            const size = await pictureSize(root, file);
+            const origin = await pictureSize(root, source);
+            if (size.width && origin.width && Math.abs(size.width - origin.width) > 1) {
+                const times = Math.round((size.width / origin.width) * 100) / 100;
+                warnings.push(
+                    `${file}: размер ${size.width}×${size.height}, а у ${source} — ${origin.width}×${origin.height}. `
+                    + `Вектор должен быть того же размера, что и то, из чего он сделан `
+                    + `(сейчас — в ${times} раза ${size.width > origin.width ? 'больше' : 'меньше'}).`,
+                );
+            }
+        }
+
         const next = optimizeSvg(text);
         if (next !== text) {
             await writeTextFile({
                 root,
-                file: path,
+                file,
                 content: next,
                 overwrite,
                 backupSlot: 'vector',
             });
         }
-        polished.push({ path, bytes: Buffer.byteLength(next, 'utf8') });
+        polished.push({ path: file, bytes: Buffer.byteLength(next, 'utf8') });
     }
 
     return { polished, broken, warnings };

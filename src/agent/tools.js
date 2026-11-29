@@ -36,13 +36,14 @@ import { runBridge } from './bridges.js';
 import { readSkill, readSkillFile, discoverSkills } from './skills.js';
 import { toolForName } from './tool-pointer.js';
 import { guidanceSearchText, guidanceRetrieveText, GUIDANCE_SOURCE } from './guidance.js';
-import { runProgram as runProgramIn } from './programs.js';
+import { runProgram as runProgramIn, BLOCKING_COMMANDS, PRODUCTION_BUILDS } from './programs.js';
 import { createCodeModeRunner } from './code-mode.js';
 import { declarationText, codeFilesOf } from './code-span.js';
 import { pictureExtension, contentLooksLikePicture } from './syntax.js';
 import { inScope as inScopeOf } from '../stages/scope.js';
 import { memoryArgs, memoryConnection, callMemoryProgram } from './memory-program.js';
 import { compareWithReference } from './image-compare.js';
+import { pictureSizes, formatSize } from './image-size.js';
 import { firstPageId } from './devtools.js';
 import { isInside, resolveInside } from './paths.js';
 import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
@@ -101,10 +102,12 @@ const BATCH_TOOLS = new Set([
  *
  * The dev server of vite is refused in every form: `vite`, `npx vite`, `vite dev`. The build
  * of vite (`vite build`) does finish, and it is not refused.
+ *
+ * The pattern lives in `agent/programs.js`, потому что и стадия `setup` пользуется им.
  * @type {RegExp}
  * @ai.hint pure
  */
-export const BLOCKING_COMMANDS = /(?:python[0-9.]*\s+-m\s+http\.server|\bhttp-server\b|\blive-server\b|\bserve\b|(?:^|\s)(?:npx\s+)?vite\b(?!\s+build)|\bnpm\s+run\s+(?:dev|preview|serve|start)\b|\btail\s+-f\b)/i;
+export { BLOCKING_COMMANDS };
 
 /**
  * The commands that build the project for production.
@@ -117,7 +120,7 @@ export const BLOCKING_COMMANDS = /(?:python[0-9.]*\s+-m\s+http\.server|\bhttp-se
  * @exports
  * @ai.hint pure
  */
-export const PRODUCTION_BUILDS = /(?:\bnpm\s+(?:run\s+)?build\b|\bvite\s+build\b|\bnpx\s+vite\s+build\b|\bng\s+build\b|\bwebpack\b|\brollup\b|\besbuild\b)/i;
+export { PRODUCTION_BUILDS };
 
 /**
  * Turn a name into a token the API accepts.
@@ -1471,6 +1474,31 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 });
                 rememberWrite(result.rel);
                 return `Загружен шрифт ${result.family}: ${result.rel} (${result.bytes} байт).`;
+            }
+            case 'image_size': {
+                // Размер картинки читается из её байтов: без процесса, без ImageMagick и
+                // без платы за глаза модели. Роль, которой нужен размер, спрашивает его
+                // здесь, а не гоняет `magick identify`.
+                const list = Array.isArray(args.paths)
+                    ? args.paths
+                    : String(args.paths ?? '').split(',').map((item) => item.trim());
+                const wanted = list.map((item) => String(item ?? '').trim()).filter(Boolean);
+                if (!wanted.length) {
+                    throw new Error('Размером нужны пути картинок: paths.');
+                }
+                const sizes = await pictureSizes(root, wanted);
+                const lines = [];
+                for (const size of sizes) {
+                    lines.push(formatSize(size));
+                    if (size.error && size.width === null) continue;
+                    // Вектор: по `viewBox` рисуют, и это главное в его размере.
+                    if (size.viewBox) {
+                        lines.push(`  ${size.path} нарисован в пространстве ${size.viewBox}: `
+                            + `координаты от 0 до ${size.viewBox.split(/[\s,]+/)[2] ?? '?'} по горизонтали `
+                            + `и до ${size.viewBox.split(/[\s,]+/)[3] ?? '?'} по вертикали.`);
+                    }
+                }
+                return lines.join('\n');
             }
             case 'compare_images': {
                 const reference = String(args.reference ?? '').trim();

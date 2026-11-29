@@ -26,9 +26,12 @@ test('the placement of the pictures is a step of the artist', () => {
     assert.ok(step, 'the stage gives the artist a step to place the pictures');
     assert.equal(step.role, 'artist');
     assert.equal(step.id, 'assets');
+    // **Шаг называет МЕСТА, а не склад.** Раньше здесь стояли пути вырезок
+    // (`assets/import/…`), и роль писала по ним: вектор лёг рядом с вырезкой, а
+    // разметка ссылалась на склад.
     assert.deepEqual(step.files, [
-        'assets/import/chess-piece.png',
-        'assets/import/award-badge.png',
+        'assets/images/chess-piece.png',
+        'assets/images/award-badge.png',
     ]);
     assert.ok(step.criteria.length > 0);
 });

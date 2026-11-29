@@ -13,7 +13,8 @@
  *
  * @depends node:path, node:child_process, node:fs/promises
  * @usedBy agent/tools, stages/setup
- * @exports WINDOWS_EXTENSIONS, quoteWindowsArg, findProgram, killTree, runProgram
+ * @exports WINDOWS_EXTENSIONS, quoteWindowsArg, findProgram, killTree, runProgram,
+ *          BLOCKING_COMMANDS, PRODUCTION_BUILDS
  * @ai.tags tools, agent
  * @ai.hint io
  */
@@ -21,6 +22,38 @@
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
+
+/**
+ * The commands that do not finish on their own: a server, a watcher, a tail.
+ *
+ * Such a command would hold the run until the timeout, and the work of the run would wait for
+ * nothing. The tool refuses them and says what to do instead.
+ *
+ * The dev server of vite is refused in every form: `vite`, `npx vite`, `vite dev`. The build
+ * of vite (`vite build`) does finish, and it is not refused.
+ *
+ * The pattern lives here, and not in `agent/tools.js`: и стадия `setup`, и роль пользуются
+ * им, а `agent/tools.js` тянет за собой половину дома.
+ *
+ * @type {RegExp}
+ * @exports
+ * @ai.hint pure
+ */
+export const BLOCKING_COMMANDS = /(?:python[0-9.]*\s+-m\s+http\.server|\bhttp-server\b|\blive-server\b|\bserve\b|(?:^|\s)(?:npx\s+)?vite\b(?!\s+build)|\bnpm\s+run\s+(?:dev|preview|serve|start)\b|\btail\s+-f\b)/i;
+
+/**
+ * The commands that build the project for production.
+ *
+ * Сборка — работа стадии `build`: она идёт после стилей и кода, и сломанная сборка из-за
+ * ещё не написанных стилей ничего не говорит о коде. Роль, что гоняет сборку по кругу
+ * «собрал — упало — поправил», чинит не свой файл, а чужой: в этом прогоне кодер убрал
+ * из таблицы стилей движение, которое писал стилист, потому что «сборка не проходила».
+ *
+ * @type {RegExp}
+ * @exports
+ * @ai.hint pure
+ */
+export const PRODUCTION_BUILDS = /(?:\bnpm\s+(?:run\s+)?build\b|\bvite\s+build\b|\bnpx\s+vite\s+build\b|\bng\s+build\b|\bwebpack\b|\brollup\b|\besbuild\b)/i;
 
 /**
  * The extensions a program may have on Windows.

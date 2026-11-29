@@ -162,15 +162,32 @@ export async function lookAtAssets({
     const empty = { toDraw: [], state: {}, text: '', warnings, turns: 0, model: null };
     if (!client?.responses) return empty;
 
-    // Кандидаты: всё, что план просит нарисовать, и всё, что уже нарисовано.
+    // Кандидаты: всё, что план просит нарисовать, **и всё, что уже нарисовано или
+    // вырезано**.
+    //
+    // Раньше кандидатами были только `.svg` из плана. Но план лендинга не называет ни
+    // одного SVG — картинки приходят из референса, и план про них молчит. Взгляд
+    // поэтому не состоялся вовсе, и роль пошла рисовать заново то, что уже было
+    // вырезано.
+    //
+    // Теперь кандидат — это **любая** картинка, о которой могут быть два мнения:
+    // вырезка из референса и нарисованный вектор с тем же именем.
     const candidates = [];
+    const add = (rel) => {
+        const name = String(rel ?? '').trim().replace(/\\/g, '/');
+        if (name && !candidates.includes(name)) candidates.push(name);
+    };
     for (const step of Array.isArray(plan?.steps) ? plan.steps : []) {
         for (const file of Array.isArray(step?.files) ? step.files : []) {
             const rel = String(file ?? '').trim().replace(/\\/g, '/');
-            if (rel && rel.toLowerCase().endsWith('.svg') && !candidates.includes(rel)) {
-                candidates.push(rel);
-            }
+            if (rel && /\.(svg|png|jpe?g|webp|gif)$/i.test(rel)) add(rel);
         }
+    }
+    for (const picture of Array.isArray(pictures) ? pictures : []) {
+        add(picture?.file);
+    }
+    for (const vector of Array.isArray(vectors) ? vectors : []) {
+        add(vector);
     }
     if (!candidates.length) return empty;
 

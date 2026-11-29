@@ -29,6 +29,7 @@ import { runStepStage } from './step.js';
 import { picturesStage } from './pictures.js';
 import { vectorStage, preparedVectorPlan, splitVectorSteps, polishSvgFiles } from './vector.js';
 import { inspectAssets, assetsToDraw, assetInspection, lookAtAssets } from './assets-inspect.js';
+import { placeAssets, placeOf, rewriteMarkup } from './placement.js';
 import { placedAssets } from './assets.js';
 import { readAssets, writeAssets } from './assets.js';
 import { assetFiles } from './assets.js';
@@ -197,9 +198,47 @@ export async function graphicsStage({
             if (rel.toLowerCase().endsWith('.svg') && !written.includes(rel)) written.push(rel);
         }
     }
-    const svg = await polishSvgFiles({ root, files: written });
+    const svg = await polishSvgFiles({ root, files: written, sources: pictures });
     result.warnings.push(...svg.warnings);
     result.svg = svg;
+
+    // **Раскладка — работа дома.** Роль рисует, дом раскладывает: он знает, где склад
+    // (`assets/import/`) и где место (`assets/images/`), и он же пересчитывает пути в
+    // манифесте, который читает разметка.
+    //
+    // Раньше манифест писал пути **склада**, и разметка пошла по ним: страница ссылалась
+    // на `assets/import/`, потому что там лежала свежая версия. Теперь манифест пишет
+    // пути **мест**, и страница ссылается на то, что действительно лежит в сборке.
+    const laid = await placeAssets({
+        root,
+        pictures,
+        settings: { assetsDir },
+    });
+    result.warnings.push(...laid.warnings);
+
+    // Вектор, который роль нарисовала, лежит там, где она его написала. Если она
+    // нарисовала его рядом с вырезкой (на складе), дом переносит его на место.
+    const vectorsOnPlace = [];
+    for (const vector of vectors) {
+        const name = baseName(vector);
+        const place = placeOf({ name, file: `${name}.svg` }, { assetsDir });
+        const from = path.join(root, vector);
+        const to = path.join(root, place);
+        const there = await stat(to).then((info) => info.isFile()).catch(() => false);
+        if (there) {
+            vectorsOnPlace.push(place);
+            continue;
+        }
+        // Вектор лежит на складе — переносим его на место.
+        if (vector.includes('/import/')) {
+            const copied = await placeAssets({
+                root,
+                pictures: [{ name, file: vector }],
+                settings: { assetsDir },
+            });
+            if (copied.placed.length) vectorsOnPlace.push(place);
+        }
+    }
 
     // Проверка стадии: каждая готовая картинка должна лежать на своём месте, и одна
     // картинка не должна лежать дважды — вырезка референса и нарисованный вектор.
@@ -208,17 +247,21 @@ export async function graphicsStage({
     const final = [];
     for (const picture of pictures) {
         const name = baseName(picture?.file ?? picture?.name ?? '');
+        const place = placeOf(picture, { assetsDir });
         const asset = byName.get(name) ?? null;
-        if (!asset) {
+        // Место — то, что читает разметка. Дом кладёт картинку туда сам.
+        const there = await stat(path.join(root, place)).then((info) => info.isFile()).catch(() => false);
+        if (!there && !asset) {
             result.warnings.push(`Картинка не поставлена на место: ${picture?.file ?? picture?.name ?? name}.`);
             continue;
         }
         final.push({
             name: picture?.name ?? name,
             kind: picture?.kind ?? 'picture',
-            file: asset.path,
+            // **Путь места, а не путь склада.** Разметка читает этот манифест.
+            file: place || asset?.path,
             source: picture?.source ?? null,
-            bytes: asset.bytes,
+            bytes: asset?.bytes ?? null,
             use: picture?.use ?? '',
         });
     }
@@ -230,12 +273,31 @@ export async function graphicsStage({
         // который художник перевёл в вектор. Страница показывает его один раз — по
         // ссылке разметки. Дубль был бы, если б и вырезка, и вектор стояли на месте
         // одновременно.
-        const vectorOnDisk = await stat(path.join(root, vector)).then((info) => info.isFile()).catch(() => false);
+        const place = placeOf({ name, file: `${name}.svg` }, { assetsDir });
+        const vectorOnDisk = await stat(path.join(root, place)).then((info) => info.isFile()).catch(() => false);
         const cutOnDisk = await stat(path.join(root, cut.file ?? '')).then((info) => info.isFile()).catch(() => false);
         if (vectorOnDisk && cutOnDisk) {
-            result.warnings.push(`${vector} и ${cut.file} — два файла одного объекта: `
+            result.warnings.push(`${place} и ${cut.file} — два файла одного объекта: `
                 + 'оставьте на месте только тот, на который ссылается разметка.');
         }
+    }
+
+    // **Ссылки разметки, оставшиеся на складе, ведут на место.** Роль могла взять путь
+    // оттуда, где лежала свежая версия. Склад в сборку не попадает, и ссылка на него —
+    // это битая картинка.
+    const mapping = [];
+    for (const picture of pictures) {
+        const from = String(picture?.file ?? '').trim().replace(/\\/g, '/');
+        const to = placeOf(picture, { assetsDir });
+        if (from && to && from !== to) mapping.push({ from, to });
+    }
+    const markupFiles = (Array.isArray(plan?.steps) ? plan.steps : [])
+        .flatMap((step) => (Array.isArray(step?.files) ? step.files : []))
+        .filter((file) => /\.(html?|jsx?|tsx?|vue|svelte|astro|md)$/i.test(String(file ?? '')));
+    const rewritten = await rewriteMarkup({ root, files: markupFiles, mapping });
+    result.warnings.push(...rewritten.warnings);
+    if (rewritten.changed.length) {
+        result.rewritten = rewritten.changed;
     }
 
     result.assets = final;
@@ -285,8 +347,12 @@ export function placementStep(pictures = [], vectors = [], assetsDir = 'assets')
     const drawn = Array.isArray(vectors) ? vectors : [];
     if (!list.length && !drawn.length) return null;
     const dir = String(assetsDir ?? 'assets').replace(/\/+$/, '');
+    // **Файлы шага — это МЕСТА, а не склад.** Раньше здесь стояли пути вырезок
+    // (`assets/import/award-badge.png`), и роль писала по ним: вектор лёг рядом с
+    // вырезкой, а разметка ссылалась на склад. Теперь шаг называет то, что должно
+    // лежать под `assets/`, и дом кладёт это туда сам.
     const files = list
-        .map((picture) => String(picture?.file ?? '').trim())
+        .map((picture) => placeOf(picture, { assetsDir: dir }))
         .filter(Boolean);
     return {
         id: 'assets',

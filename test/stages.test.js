@@ -20,7 +20,7 @@ import { normalizeScan, scanText, scanStage, writeScan, readScan } from '../src/
 import { collectStage, collectText, componentCards, readInputs } from '../src/stages/collect.js';
 import { collectInputs } from '../src/inputs/index.js';
 import { normalizeArchitecture, architectureText, architectStage } from '../src/stages/architect.js';
-import { detectPackageManager, applySetup, setupReadiness, setupStage, installDependencies, ensureStyleCompiler } from '../src/stages/setup.js';
+import { detectPackageManager, applySetup, setupReadiness, setupStage, installDependencies, ensureStyleCompiler, managerOf, isInstallCommand } from '../src/stages/setup.js';
 import { runId, runDirectory, sanitizeId } from '../src/stages/workspace.js';
 import { LIVE_ROLES, stageForRole, foreignFiles } from '../src/stages/roles.js';
 import { role as vectorRole } from '../src/stages/vector.js';
@@ -856,6 +856,32 @@ test('the package manager is read from the lock file', async () => {
     assert.equal(await detectPackageManager(root), 'npm');
     await writeFile(path.join(root, 'pnpm-lock.yaml'), '', 'utf8');
     assert.equal(await detectPackageManager(root), 'pnpm');
+});
+
+test('the package manager is not the decision of the model', () => {
+    // Модель ответила `none`, когда не была уверена, — и дом послушался, и проект остался
+    // без `node_modules`. Менеджер пакетов — факт о проекте, а не мнение модели.
+    assert.equal(managerOf('none', 'npm'), 'npm');
+    assert.equal(managerOf('', 'npm'), 'npm');
+    assert.equal(managerOf(undefined, 'pnpm'), 'pnpm');
+    assert.equal(managerOf('nonsense', 'npm'), 'npm');
+    assert.equal(managerOf('none', 'none'), 'npm');
+    // Настоящий менеджер, названный моделью, — принимается.
+    assert.equal(managerOf('pnpm', 'npm'), 'pnpm');
+    assert.equal(managerOf('YARN', 'npm'), 'yarn');
+});
+
+test('the install command is told from the other commands', () => {
+    // Установку делает код: повторный `npm install` только тратит время.
+    assert.equal(isInstallCommand('npm', ['install'], 'npm'), true);
+    assert.equal(isInstallCommand('npm', ['i'], 'npm'), true);
+    assert.equal(isInstallCommand('npm', ['install', '-D', 'vite'], 'npm'), true);
+    assert.equal(isInstallCommand('pnpm', ['install'], 'npm'), true);
+    assert.equal(isInstallCommand('yarn', [], 'npm'), true);
+    // А это — не установка.
+    assert.equal(isInstallCommand('npm', ['run', 'build'], 'npm'), false);
+    assert.equal(isInstallCommand('npm', ['test'], 'npm'), false);
+    assert.equal(isInstallCommand('node', ['build.js'], 'npm'), false);
 });
 
 test('the answer of the installer goes into the manifest and into the project', async () => {

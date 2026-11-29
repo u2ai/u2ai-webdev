@@ -47,6 +47,7 @@ import { projectFiles } from './project-files.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
 import { stageForRole } from './roles.js';
 import { stepScope as scopeOf, inScope as inScopeOf } from './scope.js';
+import { orderStepsByFiles } from './step-order.js';
 import { defaultPass, passFor, passKey, passesOf, passReportName, isPassReportName } from './pass.js';
 import { passTask, passNote, isDraftPass } from './pass-tasks.js';
 import { contractNote } from './contract.js';
@@ -1012,7 +1013,10 @@ export async function missingReferences(root, content, { own = [], skip = [] } =
     const mine = new Set([...own, ...skip].map((item) => String(item ?? '').trim().toLowerCase()).filter(Boolean));
     const named = new Set();
     // `import './x.scss'`, `from './x.js'`, `href="/x.html"`, `src="x.png"`, `url(y.svg)`.
-    const re = /(?:import|from|href|src)\s*\(?\s*['"]([^'"]+)['"]|\burl\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
+    //
+    // Знак `=` между словом и кавычками **необязателен**: `src="x.png"` и `src = "x.png"`
+    // встречаются одинаково часто, а regex без `=` пропускал половину ссылок.
+    const re = /(?:import|from|href|src)\s*(?:=\s*)?\(?\s*['"]([^'"]+)['"]|\burl\(\s*['"]?([^'")]+)['"]?\s*\)/gi;
     let match = re.exec(text);
     while (match) {
         const raw = String(match[1] ?? match[2] ?? '').trim();
@@ -1152,8 +1156,29 @@ export async function runStepStage({
     // Шаги стадии: стадия скелета берёт только те шаги, что не ждут чужих стилей.
     // Шаг, который план ставит после стилей, принадлежит полной работе кода.
     const stageName = String(askedStage ?? '').trim() || (stageForRole(role) ?? role);
-    const steps = stepsOfStage(plan, role, stageName);
+    let steps = stepsOfStage(plan, role, stageName);
     const warnings = [];
+
+    // **Шаги упорядочиваются по настоящим зависимостям.** План может поставить шаг с
+    // кодом перед шагом со стилями, а код импортирует стили: шаг встаёт раньше своей
+    // очереди и ссылается на пустоту. Дом читает ссылки файлов и ставит шаг туда, куда
+    // его просит диск, а не план.
+    const contents = {};
+    for (const step of steps) {
+        for (const file of Array.isArray(step?.files) ? step.files : []) {
+            const rel = String(file ?? '').trim();
+            if (!rel || contents[rel] !== undefined) continue;
+            const text = await currentContent(root, rel);
+            if (typeof text === 'string') contents[rel] = text;
+        }
+    }
+    if (Object.keys(contents).length) {
+        const ordered = orderStepsByFiles(steps, contents);
+        if (ordered.moved.length) {
+            steps = ordered.steps;
+            warnings.push(...ordered.warnings);
+        }
+    }
 
     // The limit of one turn: a part of the budget of the stage.
     //

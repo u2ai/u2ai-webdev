@@ -37,7 +37,7 @@ export const schema = 'code';
  */
 export const tools = [
     'list_files', 'read_file', 'write_file', 'copy_path', 'search_files',
-    'magick', 'read_skill',
+    'magick', 'image_size', 'read_skill',
     'call_ai_memory',
 ];
 

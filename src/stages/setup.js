@@ -30,7 +30,7 @@ import { writeTextFile } from '../agent/fs-tools.js';
 import { saveDependency } from '../cli/install.js';
 import { preparedScaffoldFiles, writePreparedScaffold, SCAFFOLD_VERSIONS } from '../generate/scaffold.js';
 import { skeletonFiles } from '../generate/skeleton.js';
-import { runProgram } from '../agent/programs.js';
+import { runProgram, BLOCKING_COMMANDS } from '../agent/programs.js';
 import { architectureText } from './architect.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
 import { writeFileAtomic } from '../shared/house.js';
@@ -330,6 +330,30 @@ async function missingPackages(root, manifest) {
 }
 
 /**
+ * The package manager that installs: the one the project uses.
+ *
+ * Менеджер пакетов — это **факт о проекте**, а не мнение модели. Lock-файл говорит о нём
+ * однозначно, и модель, ответившая `"none"`, не должна оставлять проект без
+ * `node_modules`.
+ *
+ * Ответ модели учитывается только когда он называет **настоящего** менеджера: `none` и
+ * пустая строка — это «не знаю», а не «менеджера нет».
+ *
+ * @param {unknown} said what the model said
+ * @param {string} detected what the project says
+ * @returns {string} the manager
+ * @exports
+ * @ai.hint pure
+ */
+export function managerOf(said, detected) {
+    const names = ['npm', 'pnpm', 'yarn', 'bun'];
+    const named = String(said ?? '').trim().toLowerCase();
+    if (names.includes(named)) return named;
+    const found = String(detected ?? '').trim().toLowerCase();
+    return names.includes(found) ? found : 'npm';
+}
+
+/**
  * Install the dependencies of the project.
  *
  * The installation is not a matter of the model: the manifest says what the project needs,
@@ -369,6 +393,75 @@ export async function installDependencies({ root, manager = 'npm', env = process
         text: result.text,
         reason: result.reason,
     };
+}
+
+/**
+ * The commands of the installer that the house runs itself.
+ *
+ * Модель **объявляет** команды в ответе, и дом их **выполняет**. Это разделение труда:
+ * модель знает, что нужно проекту (поставить пакет, собрать, проверить), а дом знает,
+ * как это сделать безопасно — программа и её аргументы, без оболочки.
+ *
+ * Что дом **не** выполняет:
+ *
+ * - команды, которые ведут себя как сервер или наблюдатель: они не кончатся сами и
+ *   держат прогон до таймаута;
+ * - команды вне рабочего каталога: путь проверяется, как и у роли.
+ *
+ * @param {{ root: string, commands?: object[], env?: object, manager?: string,
+ *   timeoutMs?: number }} request
+ * @returns {Promise<Array<{ command: string, ok: boolean, text: string, reason: string|null }>>}
+ * @exports
+ * @ai.hint io
+ */
+export async function runSetupCommands({ root, commands = [], env = process.env, manager = 'npm', timeoutMs = 600_000 } = {}) {
+    const out = [];
+    for (const item of Array.isArray(commands) ? commands : []) {
+        const command = String(item?.command ?? '').trim();
+        const args = (Array.isArray(item?.args) ? item.args : []).map((value) => String(value));
+        if (!command) continue;
+        // Сервер и наблюдатель не кончатся сами: они держат прогон до таймаута.
+        if (BLOCKING_COMMANDS.test([command, ...args].join(' '))) {
+            out.push({ command, ok: false, text: '', reason: 'команда не заканчивается сама' });
+            continue;
+        }
+        // Установка уже сделана кодом: повторный `npm install` только тратит время.
+        if (isInstallCommand(command, args, manager)) continue;
+        const result = await runProgram({ command, args, cwd: root, env, timeoutMs });
+        out.push({
+            command: [command, ...args].join(' '),
+            ok: result.ok,
+            text: result.text,
+            reason: result.reason,
+        });
+    }
+    return out;
+}
+
+/**
+ * Is the command the installation of the dependencies?
+ *
+ * `npm install`, `npm i`, `pnpm install`, `yarn`, `bun install` — все они ставят
+ * зависимости, и это делает код, а не объявленная команда.
+ *
+ * @param {string} command the program
+ * @param {string[]} args the arguments
+ * @param {string} manager the manager of the project
+ * @returns {boolean}
+ * @exports
+ * @ai.hint pure
+ */
+export function isInstallCommand(command, args = [], manager = 'npm') {
+    const name = String(command ?? '').trim().toLowerCase();
+    const list = (Array.isArray(args) ? args : []).map((value) => String(value).trim().toLowerCase());
+    const managers = ['npm', 'pnpm', 'yarn', 'bun'];
+    if (!managers.includes(name)) return false;
+    // `yarn` без аргументов — это установка, а `yarn build` — нет.
+    if (name === 'yarn' && list.length === 0) return true;
+    const first = list[0] ?? '';
+    if (['install', 'i', 'add', 'ci'].includes(first)) return true;
+    // `npm install -D vite` — это тоже установка, только с флагом.
+    return first.startsWith('-') && list.some((item) => ['install', 'i'].includes(item));
 }
 
 /**
@@ -614,20 +707,40 @@ export async function setupStage({
 
     // The dependencies go on the disk: the manifest says what the project needs, and the
     // package manager puts it there. The model does not install anything.
+    //
+    // **The package manager is not the model's decision.** It is a fact about the project:
+    // the lock file tells it. The model answers `packageManager: "none"` when it is not
+    // sure, and the house obeyed — and the project stayed without `node_modules`. The
+    // answer of the model may only *confirm* the manager, and only when it names a real
+    // one; otherwise the detected one wins.
     const install = await installDependencies({
         root,
-        manager: String(data.packageManager ?? manager).trim() || manager,
+        manager: managerOf(data.packageManager, manager),
         env,
     });
     if (install.ran && !install.ok) {
         applied.warnings.push(`Зависимости не установлены: ${install.reason ?? 'неизвестная причина'}.`);
     }
 
+    // **Команды установщика — выполняются.** Модель описала `npm install` и `npm run build`
+    // в ответе и не выполнила их: роль решила, что описать работу — значит сделать её.
+    // Команда, которая объявлена и не выполнена, — это не команда, а обещание. Дом
+    // выполняет их сам: программа и её аргументы названы точно, а оболочка не нужна.
+    const commands = await runSetupCommands({
+        root,
+        commands: data.commands,
+        env,
+        manager: managerOf(data.packageManager, manager),
+    });
+    for (const item of commands) {
+        if (!item.ok) applied.warnings.push(`Команда ${item.command} не прошла: ${item.reason ?? item.text}`);
+    }
+
     const readiness = await setupReadiness(root, config);
 
     const setup = {
         summary: String(data.summary ?? '').trim(),
-        packageManager: String(data.packageManager ?? manager).trim() || manager,
+        packageManager: managerOf(data.packageManager, manager),
         dependencies: Array.isArray(data.dependencies) ? data.dependencies : [],
         scripts: Array.isArray(data.scripts) ? data.scripts : [],
         commands: Array.isArray(data.commands) ? data.commands : [],

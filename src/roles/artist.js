@@ -42,7 +42,7 @@ export const schema = 'code';
 export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'copy_path', 'search_files',
     'find_line', 'patch_file', 'generate_svg', 'download_icons', 'search_icons',
-    'call_ai_image', 'magick', 'read_skill', 'web_guidance', 'call_ai_memory',
+    'call_ai_image', 'magick', 'image_size', 'read_skill', 'web_guidance', 'call_ai_memory',
 ];
 
 /** How many turns the role may spend. */
@@ -62,9 +62,9 @@ export const ARTIST_RULES = `#### The rules that hold for every graphic
 - The bytes of a picture are not text: never write a picture with \`write_file\`. Put the
   prepared file on its place with \`copy_path\`, convert it with \`magick\`, or let the bridge
   draw it.
-- One picture, one drawing, one check. Draw the picture, look at it once with \`magick\` (for
-  example \`["identify", "-format", "%wx%h", "<file>"]\`), and if it is what the step asked
-  for, stop. A picture you keep redrawing because the last one was "almost right" is never
+- One picture, one drawing, one check. Draw the picture, look at it once with \`image_size\`
+  (the size of the file is read from its bytes, and it costs nothing), and if it is what the
+  step asked for, stop. A picture you keep redrawing because the last one was "almost right" is never
   right: the step asks for a picture that fits the design, not a perfect one. If two
   drawings in a row did not satisfy you, take the better of the two and say in the report
   what is not right — the run will not wait for the tenth attempt.
