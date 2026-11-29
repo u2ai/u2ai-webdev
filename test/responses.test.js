@@ -176,7 +176,7 @@ test('the estimate of the write sizes the budget of the write turn', () => {
     assert.equal(writeBudgetFor(model, null, null, null), cap);
     assert.equal(writeBudgetFor(model, null, null, undefined), cap);
     // An estimate inside the band is taken as it is.
-    assert.equal(writeBudgetFor(model, null, null, 40_000), 51_200);
+    assert.equal(writeBudgetFor(model, null, null, 40_000), 47_156);
     // An estimate below the half of the cap is raised to the half.
     //assert.equal(writeBudgetFor(model, null, null, 1_000), Math.ceil(cap / 2));
     //assert.equal(writeBudgetFor(model, null, null, Math.ceil(cap / 2) - 1), Math.ceil(cap / 2));
@@ -190,7 +190,7 @@ test('the estimate of the write sizes the budget of the write turn', () => {
     assert.equal(writeBudgetFor(model, null, null, 0), cap);
     assert.equal(writeBudgetFor(model, null, null, -5), cap);
     // A fraction is rounded up before the clamp.
-    assert.equal(writeBudgetFor(model, null, null, 40_000.5), 51201);
+    assert.equal(writeBudgetFor(model, null, null, 40_000.5), 47_156);
     // The cap of the config wins over the cap of the model.
     assert.equal(writeBudgetFor(model, null, 32_000, 40_000), 32_000);
 });

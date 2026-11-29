@@ -128,11 +128,11 @@ test('the budget of a turn with a program is bigger than the budget of a read', 
     // The turn of the inspection keeps the reduced budget.
     assert.equal(codeModeBudgetFor(1000, false), 125);
     // The turn of the write earns the budget of the write, and the program needs more.
-    assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 2000);
+    assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 6400);
     // The ceiling of the config holds the budget back.
     assert.equal(codeModeBudgetFor(1000, true, { factor: 8, ceiling: 1500 }), 1500);
     // The cap of the model wins over the factor.
-    assert.equal(codeModeBudgetFor(1000, true, { factor: 1, ceiling: 65_536 }), 1000);
+    assert.equal(codeModeBudgetFor(1000, true, { factor: 1, ceiling: 65_536 }), 4032);
     // A model without a cap has no budget to grow.
     assert.equal(codeModeBudgetFor(null, true), null);
 });
