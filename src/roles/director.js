@@ -44,14 +44,11 @@ ${step}
 ${brief}
 
 Rules:
-- Read the files of the step before you change them. The code that is already there is the
-  context of the step.
-- Make the smallest change that finishes the step. Do not rewrite the parts that the step does
-  not touch.
+- Read the files of the step before you change them. The code that is already there is the context of the step.
+- Make the smallest change that finishes the step. Do not rewrite the parts that the step does not touch.
 - Follow the structure of the architect: the paths, the names and the tokens are given.
 - Finish with a report: what was changed, in which files, and what the reader has to know.
-- If the step cannot be finished, write down what is missing and why. A partial result with an
-  honest report is better than a silent stub.
+- If the step cannot be finished, write down what is missing and why. A partial result with an honest report is better than a silent stub.
 
 ${UNTRUSTED}`;
 }

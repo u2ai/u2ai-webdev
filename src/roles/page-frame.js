@@ -47,17 +47,13 @@ export const DEFAULT_PAGE_WIDTH = '1024px';
  */
 export function pageFrameRules() {
     return `## The frame of the page
-- The body holds one canvas element with the class \`${PAGE_CLASS}\`, and the whole page is
-  inside it: the header, the main and the footer are its children. Nothing else is a child of
-  the body but the script of the page.
+- The body holds one canvas element with the class \`${PAGE_CLASS}\`, and the whole page is inside it: the header, the main and the footer are its children. 
+  Nothing else is a child of the body but the script of the page.
 - The canvas is the element the styles give the width of the design to
   (\`container-type: inline-size;\` and \`inline-size: var(${PAGE_WIDTH_TOKEN}, ${DEFAULT_PAGE_WIDTH});\`)
-  and the scale that fits it into the window (\`zoom: var(${ZOOM_TOKEN}, 1);\`). The markup does
-  not repeat these properties in a style attribute: it carries the element and the class the
-  styles describe.
-- The class \`${PAGE_CLASS}\` is a contract with the styles: it keeps its name, and the styles
-  describe it.
-
+  and the scale that fits it into the window (\`zoom: var(${ZOOM_TOKEN}, 1);\`). 
+  The markup does not repeat these properties in a style attribute: it carries the element and the class the styles describe.
+- The class \`${PAGE_CLASS}\` is a contract with the styles: it keeps its name, and the styles describe it.
 
 ### Additionally, add at start of CSS such rules: 
 
@@ -165,35 +161,24 @@ export function pageFrameContractFor(role) {
 export function pageScaleRules() {
     return `## The canvas of the page and the scale
 ${PAGE_FRAME_CONTRACT}
-- The body is the container of the width of the page: \`container-type: inline-size;\` on the
-  \`body\`. The body is not a scroller of its own: the document scrolls, and the scrollbar of
-  the window is the only scrollbar of the page — a \`body\` with \`overflow-y: auto;\` inside the
-  scrolling document gives the page two scrollbars.
-- The background of the page belongs to the canvas, not to the body: the body is at least as
-  tall as the viewport (\`min-block-size: 100dvh;\`), and the canvas is as tall as the content.
-- Set \`--background-color\` to the actual page surface color from the design tokens; it is the
-  scrollbar track color too, not the thumb color. Use \`scrollbar-width: thin;\` and
-  \`scrollbar-color: contrast-color(var(--background-color)) var(--background-color);\` on the
-  scrolling root (\`html\`) so the thumb remains distinct from its track. Keep at least 3:1
-  contrast against the surface; increase it for \`prefers-contrast: more\`. If adding legacy
-  \`::-webkit-scrollbar\` rules, put them under \`@supports not (scrollbar-color: auto)\` and reset
-  \`scrollbar-width: auto\` there.
+- The body is the container of the width of the page: \`container-type: inline-size;\` on the \`body\`. 
+  The body is not a scroller of its own: the document scrolls, and the scrollbar of the window is the only scrollbar of the page — a \`body\` with \`overflow-y: auto;\` inside the scrolling document gives the page two scrollbars.
+- The background of the page belongs to the canvas, not to the body: the body is at least as tall as the viewport (\`min-block-size: 100dvh;\`), and the canvas is as tall as the content.
+- Set \`--background-color\` to the actual page surface color from the design tokens; 
+  it is the scrollbar track color too, not the thumb color. 
+  Use \`scrollbar-width: thin;\` and \`scrollbar-color: contrast-color(var(--background-color)) var(--background-color);\` on the scrolling root (\`html\`) so the thumb remains distinct from its track. 
+  Keep at least 3:1 contrast against the surface; increase it for \`prefers-contrast: more\`. 
+  If adding legacy \`::-webkit-scrollbar\` rules, put them under \`@supports not (scrollbar-color: auto)\` and reset \`scrollbar-width: auto\` there.
 - The canvas of the page is the element with the class \`${PAGE_CLASS}\` inside the body:
-  \`container-type: inline-size;\` and
-  \`inline-size: var(${PAGE_WIDTH_TOKEN}, ${DEFAULT_PAGE_WIDTH});\`. The content of the page is
-  laid out in the width of the design, not in the width of the window.
+  \`container-type: inline-size;\` and \`inline-size: var(${PAGE_WIDTH_TOKEN}, ${DEFAULT_PAGE_WIDTH});\`. 
+  The content of the page is laid out in the width of the design, not in the width of the window.
 - The canvas is scaled into the window: \`${ZOOM_TOKEN}: calc(100cqi / var(${PAGE_WIDTH_TOKEN}, ${DEFAULT_PAGE_WIDTH}));\`
-  in the theme layer, and \`zoom: var(${ZOOM_TOKEN}, 1);\` on the canvas. The \`100cqi\` is the
-  inline size of the body — the nearest container of the canvas — and it is already free of the
-  scrollbar of the window, so the canvas takes the whole width of the window without a
-  horizontal scrollbar, and the proportions of the design are kept.
-- \`${PAGE_WIDTH_TOKEN}\` is the width the design really has, in CSS pixels, and it is a token
-   of the theme layer. The width of the reference picture may not equal the CSS width: infer a
-   practical design width from visible type and proportions, using the image dimensions as a hint
-   rather than requiring a measurement sheet.
-- The narrow screen is not scaled: under the breakpoint of the narrow layout — the mobile one,
-  not the width of the design — the canvas becomes fluid (\`inline-size: 100%; zoom: 1; --zoom: 1;\`) and
-  the layout of the narrow screen takes over.`;
+  in the theme layer, and \`zoom: var(${ZOOM_TOKEN}, 1);\` on the canvas. 
+  The \`100cqi\` is the inline size of the body — the nearest container of the canvas — and it is already free of the scrollbar of the window, so the canvas takes the whole width of the window without a horizontal scrollbar, and the proportions of the design are kept.
+- \`${PAGE_WIDTH_TOKEN}\` is the width the design really has, in CSS pixels, and it is a token of the theme layer. 
+  The width of the reference picture may not equal the CSS width: infer a practical design width from visible type and proportions, using the image dimensions as a hint rather than requiring a measurement sheet.
+- The narrow screen is not scaled: 
+  under the breakpoint of the narrow layout — the mobile one, not the width of the design — the canvas becomes fluid (\`inline-size: 100%; zoom: 1; --zoom: 1;\`) and the layout of the narrow screen takes over.`;
 }
 
 /**

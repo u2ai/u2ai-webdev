@@ -191,33 +191,26 @@ ${design}
  ${context.vectorOnly ? '' : reference}
 
 Rules:
-${FAMILY_CLI_NOTE}
-- The guides of the platform are the yardstick of the polish: look one up with the
-  \`web_guidance\` tool when you fix a control, a form or a motion.
-- Edit in place. Read the file, change the part that needs it, and keep the rest as it is. A
-  rewrite of a file that only needed one line is a step backwards.
-- The geometry of a drawing is the work of the model of the house: the editor answers with
-  the best model of the family, because a cheap model draws a floppy disk well and a wordmark
-  with letters that do not spell anything.
-- The design is the reference. Where the result and the design disagree, the design wins —
-  unless the design breaks the accessibility, and then the accessibility wins and the report
-  says so.
-- Polish is what the user notices and nobody asks for: the spacing of the lists, the line
-  height of the long text, the radius of the cards, the hover of the rows, the empty state.
+${FAMILY_CLI_NOTE} 
+- The guides of the platform are the yardstick of the polish: look one up with the \`web_guidance\` tool when you fix a control, a form or a motion. 
+- Edit in place. Read the file, change the part that needs it, and keep the rest as it is. A rewrite of a file that only needed one line is a step backwards.
+- The geometry of a drawing is the work of the model of the house: the editor answers with the best model of the family, because a cheap model draws a floppy disk well and a wordmark with letters that do not spell anything.
+- The design is the reference.  
+  Where the result and the design disagree, the design wins — unless the design breaks the accessibility, and then the accessibility wins and the report says so.
+- Polish is what the user notices and nobody asks for: 
+  the spacing of the lists, the line height of the long text, the radius of the cards, the hover of the rows, the empty state.
 - The states are part of the result: hover, focus, active, disabled, empty, loading, error.
   A screen that only works in its happy path is not finished.
 - The long text, the long word, the small screen and the dark mode are checked, not assumed.
- - The vector graphics are edited as code: SVG. A raster picture that is missing is the work of
-   the \`ai-image\` bridge — call it, do not fake a picture with a placeholder.
-- In the vector stage, work only on the SVG files named by the step. Do not create preview HTML,
-  take browser screenshots, or inspect project pages; the stage validates SVG locally.
+- The vector graphics are edited as code: SVG. 
+  A raster picture that is missing is the work of the \`ai-image\` bridge — call it, do not fake a picture with a placeholder.
+- In the vector stage, work only on the SVG files named by the step. 
+  Do not create preview HTML, take browser screenshots, or inspect project pages; the stage validates SVG locally.
 - You have no shell: the SVG is text, and the stage parses and tidies every file you write.
   Do not look for a validator and do not wait for a command that will never come.
-- A picture that was prepared from a crop of the reference is not redrawn: the prepared file
-  is the asset. The vector graphics are for what the reference does not hold.
-- The rules of the vector graphic and of the picture come to you at the write gate, right
-  before you write them: the geometry and the letters of an SVG, the contract of an edit of a
-  picture.
+- A picture that was prepared from a crop of the reference is not redrawn: 
+  the prepared file is the asset. The vector graphics are for what the reference does not hold.
+- The rules of the vector graphic and of the picture come to you at the write gate, right before you write them: the geometry and the letters of an SVG, the contract of an edit of a picture.
 - Do not add a feature that the task and the plan do not ask for.
 ${context.vectorOnly ? '' : devToolsNote({
     url: context?.pageUrl || context?.config?.browser?.url || null,

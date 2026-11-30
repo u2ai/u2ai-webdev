@@ -47,7 +47,7 @@ export const maxTurns = 16;
  * @type {string}
  * @exports
  * @ai.hint pure
- */
+ */ 
 export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
 - Every new custom property token gets an \`@property\` at the top of the file, before the
   \`:root\` rules: its type, its initial value and its inheritance are declared there.
@@ -60,9 +60,7 @@ export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
   **A colour that the file names has exactly one name and one value.** If the design needs
   a shade the file does not have, it comes from \`color-mix(in oklch, ...)\` of the tokens
   that are — not from a second hex you remembered.
-- Read the tokens of the project before you name yours: \`DESIGN.md\` and
-  \`measurements/tokens.css\` hold the measured names and values, and the file the markup
-  uses is the truth about which of them the project has.
+- Read the tokens of the project before you name yours: \`DESIGN.md\` and \`measurements/tokens.css\` hold the measured names and values, and the file the markup uses is the truth about which of them the project has.
 - The page has one scrollbar: the document scrolls, the body does not. Never put
   \`overflow-y: auto;\` (or \`overflow: auto;\`) on the \`body\` while the document scrolls — a
   scroller inside a scroller gives the page two scrollbars, and a \`body\` with a fixed
@@ -76,18 +74,17 @@ export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
 - The width of the page is the width of the window: the canvas is scaled by \`--zoom\`, and the
   scale is computed from the width the body has without the scrollbar — a canvas wider than
   the window gives the page a horizontal scrollbar.
-- The state of a control is a rule of its own: \`:hover\`, \`:focus-visible\`, \`:active\`,
-  \`:disabled\`.
-- The text of the body is 45..75 characters wide: \`max-width: 65ch\` on the text column. Use
-  \`white-space\` and \`text-wrap\` where it is suitable.
+- The state of a control is a rule of its own: \`:hover\`, \`:focus-visible\`, \`:active\`, \`:disabled\`.
+- The text of the body is 45..75 characters wide: \`max-width: 65ch\` on the text column. 
+  Use \`white-space\` and \`text-wrap\` where it is suitable.
 - For scrollable content, use additionally CSS scroll snap features.
 
 #### The files of the styles
 - The styles of the step live in the files the step names. When the step names one file, write
   one file: the rules of the layers go into it, one after another, under the comments that name
   them — the reset, the base, the theme (the tokens), the layout, the components, the utilities.
-- Split the styles into partials only when the step names the partials as well. The order of the
-  imports follows the order of the layers.
+- Split the styles into partials only when the step names the partials as well. 
+  The order of the imports follows the order of the layers.
 - A \`@use\` names a file that has to be on the disk. Before you write a \`@use\`, make sure that
   the file is there: a partial of Sass is a file whose name
   starts with an underscore (\`src/_variables.scss\`), and the \`@use\` names it without the
@@ -222,21 +219,15 @@ ${devToolsNote({
  - The title of the step is not the kind of work:
    a step whose title says "describe" or "specify" still means writing the styles of the files the step names.
    Your answer is the styles on the disk, never a description of them.
- - The styles do not wait for the scripts. You write the rules of the page against the classes and the
-   states the markup and the architecture named — a class that the script will put on the node, a
-   state that the script will set. A script that is missing, a script that answers with a 404 or a
-   page that stays on the loading screen is the work of the coder, not a defect of the styles: say it
-   in the report and go on with the styles. A role that waits for a file of another role waits for
-   ever.
- - The states of the interface are named in the brief of the architect, and that list is the contract
-   between you and the coder: dress every state of that list, and only those states. The styles of a
-   state that the list does not name are a guess — and a guess here is a class the scripts will
-   never put on anything.
- - The page you see is not the page of the finished project. On a page with a state — an app, a PWA, a
-   router — the scripts are written after the styles, so the page is empty or half-drawn while you
-   work. An empty page, a loading screen and a missing script are not defects of the styles: judge
-   the styles by the rules you wrote and by the reference, not by what the browser shows of a page
-   that has no script yet. Judge the page in the stage of the sight, when the code is there.
+ - The styles do not wait for the scripts. 
+   You write the rules of the page against the classes and the states the markup and the architecture named — a class that the script will put on the node, a state that the script will set. A script that is missing, a script that answers with a 404 or a page that stays on the loading screen is the work of the coder, not a defect of the styles: say it in the report and go on with the styles. 
+   A role that waits for a file of another role waits for ever.
+ - The states of the interface are named in the brief of the architect, and that list is the contract between you and the coder: dress every state of that list, and only those states. 
+   The styles of a state that the list does not name are a guess — and a guess here is a class the scripts will never put on anything.
+ - The page you see is not the page of the finished project. 
+   On a page with a state — an app, a PWA, a router — the scripts are written after the styles, so the page is empty or half-drawn while you work. 
+   An empty page, a loading screen and a missing script are not defects of the styles: judge the styles by the rules you wrote and by the reference, not by what the browser shows of a page that has no script yet. 
+   Judge the page in the stage of the sight, when the code is there.
  - The rules of the stylesheet itself come to you at the write gate, right before you write it: the layers, the tokens, the nesting, the units, the motion and the files of the styles.
  - The build stage checks the styles with the project's compiler after this step. The styler has no shell-command tool: write the stylesheet files of the step and let the build stage report compilation errors.
 
