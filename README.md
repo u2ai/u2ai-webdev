@@ -1004,8 +1004,30 @@ nothing" — it gets the whole cap too, and never nothing.
 
 The estimate is a wish, not a fact, and the clamp is what makes it safe to take: a model that
 underestimates cannot starve its own write, and a model that overestimates cannot buy more than
-the cap. The answer turn and the polish of what is already on the disk keep the full cap — the
-answer is not the write.
+the cap.
+
+### The gate is an intent, and the write is a request of its own
+
+The gate is not only a lock. A role says at it **what it is going to write and how**: the
+`path` of the file, the `prompt` — what that file must contain — the `purpose`, the
+`outputTokens` estimate, and the `how` — whether the whole file is written or a piece of it
+changes.
+
+The run takes that intent and does the write **in a request of its own**, with the budget of
+the write: the answer to that request is the whole text of the file, and it needs a bigger
+ceiling than a turn of reading does.
+
+| Turn | What it does | The ceiling |
+|---|---|---|
+| The inspection | looks at the project | an eighth of the cap |
+| The write | a request of its own, for the text of the file | the estimate of the role, clamped |
+| The answer | reports what was written | the full cap |
+
+The write window is **not held open**. It used to be: from the moment the gate opened, every
+turn of the role — the reading turns, the turns between them — cost as much as a write. Now the
+ceiling follows what the turn actually does: a turn that reads costs a read, a turn that
+writes costs a write, and a turn that answers costs an answer. That is the old rule for the
+reading turns, and it is back.
 
 ### The back request — the gate writes the file
 

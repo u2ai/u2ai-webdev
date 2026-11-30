@@ -439,6 +439,10 @@ const WRITE_READY_TOOL = Object.freeze({
                 type: 'string',
                 description: 'What the file must contain, in your own words: the task of this one file, the rules it must follow and what it has to do. Name it together with `path`. The run asks the model for the text of the file and writes it on the disk under that path — the text never passes through your context, and the write costs a narrow request instead of a whole turn of yours.',
             },
+            how: {
+                type: 'string',
+                description: 'How the write will be done: `whole` for the whole file, `patch` for a piece of it. Name it when the file already exists and only a part of it changes — the run then puts your text in that place and leaves the rest of the file alone. Leave it out when the file is written from nothing.',
+            },
         },
         required: [],
         additionalProperties: false,
@@ -1034,8 +1038,8 @@ export async function runRole({
         )}`;
     }
     if (hasActionTools) {
-        instructions += '\n\nBefore writing files or using any action-capable tool, call `write_ready` first. Until then, only the read tools are available. After `write_ready`, the next turn has the writing tools and the output budget: write every file of the step there — several `write_file` calls in one turn are allowed and are the cheapest way. In `write_ready` you may name `outputTokens`: your estimate of how many output tokens the write of the step will take. It sizes the budget of the write turn — the run clamps it between the half of the budget and the whole budget, so an honest guess costs you nothing. If you do not know the size, leave the field out: the write turn then gets the whole budget.';
-        instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of the file and writes it on the disk itself: the text of the file never passes through your context, and the write costs one narrow request instead of a whole turn of yours. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists, or when the back request failed.';
+        instructions += '\n\nBefore writing files or using any action-capable tool, call `write_ready` first. Until then, only the read tools are available. After `write_ready`, the writing tools are open: write every file of the step in one turn — several `write_file` calls together are the cheapest way. In `write_ready` you may name `outputTokens`: your estimate of how many output tokens the write of the step will take. It sizes the budget of the write — the run clamps it between the half of the budget and the whole budget, so an honest guess costs you nothing. If you do not know the size, leave the field out: the write then gets the whole budget.';
+        instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of that file **in a separate request of its own**, with the budget of the write, and writes the file on the disk: the text of the file never passes through your context. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists, or when the back request failed.';
     }
     // The instructions come in parts, and every part has its own moment. The rules of
     // reading belong to the beginning of the work; the craft of the files of the step
@@ -1243,38 +1247,69 @@ export async function runRole({
         const useSchema = schemaOverride === undefined
             ? (withSchema && !exploring ? schema : null)
             : schemaOverride;
-        const reduced = !fullOutput && (exploring || readOnlyOperation({
+        // **Потолок хода — по тому, что ход делает.** Три случая:
+        //
+        //   - **чтение**: ход смотрит проект и идёт дальше — урезанный потолок, 1/8
+        //     полного (\`maxOutputFor(..., { readOnly: true })\`);
+        //   - **запись**: ход пишет файлы шага — полный потолок, и он размером с
+        //     оценку модели у ворот;
+        //   - **ответ**: ход приносит отчёт роли по схеме — полный потолок: отчёт
+        //     пишется в схему, а не в файл, и он стоит как ответ, а не как чтение.
+        //
+        // **Возврат к старому режиму для чтения.** Раньше широкий потолок держался
+        // открытым с момента ворот и до конца записи, и читающие ходы между ними стоили
+        // как запись. Теперь окно записи не держится: оно живёт ровно на то время,
+        // пока ход пишет.
+        const hasWriteTool = boundedTools.some((spec) => WRITE_TOOLS_WITH_CODE.includes(String(spec?.name ?? '')));
+        const workLeft = wantedFiles.length
+            ? (await filesMissing(root, wantedFiles, {
+                written: writes.map((call) => String(call?.arguments?.path ?? '')),
+                memory: runContext?.memory ?? null,
+            })).length > 0
+            : writes.length === 0;
+        const mayWrite = hasWriteTool && workLeft;
+        // Ход ответа: схема на столе и писать уже нечего.
+        const answering = Boolean(useSchema) && !mayWrite;
+        // Ход, что читает: урезанный потолок. Роль с текстовым ответом (`summary`)
+        // отвечает, а не читает, — и её ответ стоит полного потолка.
+        //
+        // Признак чтения — **инструменты хода**: нет ни одного инструмента действия,
+        // кроме ворот и разговора со старшей. Ответ роли (схема на столе) — это ответ,
+        // а не чтение, и он стоит полного потолка.
+        const readsOnly = readOnlyOperation({
             schema: useSchema,
             tools: boundedTools.filter((spec) => spec.name !== WRITE_READY_TOOL.name),
-            outputMode: fullOutput || (schema && !boundedTools.length)
-                ? null
-                : definition.outputMode,
-        }));
-        // The model of this request: the head of the ladder while the role works, the tail
+            outputMode: definition.outputMode,
+        }) && !answering;
+        const reduced = readsOnly && !fullOutput;        // The model of this request: the head of the ladder while the role works, the tail
         // while it polishes what is on the disk. The last request of the role — the answer
         // alone — is a polish too.
         modelFor(phase);
-        // The budget of the turn. The inspection turn has the reduced one. The write turn
-        // has the budget the model asked for at the gate: its own estimate of the size of
-        // the write, clamped by the run. The answer turn and the polish of what is already
-        // on the disk have the full one — the answer is not the write.
+        // **Потолок хода — по тому, что ход делает.**
+        //
+        // Ход, где только чтение, стоит как чтение: урезанный потолок. Ход, где роль
+        // пишет сама, стоит как запись: полный потолок. И **окно записи не держится
+        // открытым** — широкий потолок был у всех ходов с момента ворот и до конца
+        // записи, и читающие ходы между ними стоили как запись.
+        //
+        // Запись, что идёт отдельным запросом (обратный запрос), берёт свой потолок
+        // отдельно — там, где текст файла и пишется.
         const writing = writeReady && hasActionTools && !fullOutput
-            && phase === 'work' && boundedTools.length > 0;
-        // The budget of the write turn. A turn that carries a program of Code Mode needs
-        // more room: the program is text, and the model writes it before the program
-        // writes the files. The factor of the config grows the budget, and the ceiling of
-        // the config and the cap of the model hold it back.
+            && phase === 'work' && boundedTools.length > 0 && mayWrite;
+        // Потолок хода записи: оценка модели у ворот, обрезанная прогоном.
+        const writeCap = writeBudgetFor(currentModel, config, definition.maxOutputTokens, writeEstimate);
+        // Ход с программой Code Mode: программа — это текст, и модель пишет её прежде,
+        // чем программа пишет файлы. Потолок хода растёт на множитель конфига, а потолок
+        // конфига и потолок модели его держат.
         const codeModeTurn = writing && boundedTools.some((spec) => spec.name === CODE_MODE_TOOL);
-        const writeBudget = writeBudgetFor(currentModel, config, definition.maxOutputTokens, writeEstimate);
         const maxOutputTokens = writing
             ? (codeModeTurn
-                ? codeModeBudgetFor(writeBudget, true, {
+                ? codeModeBudgetFor(writeCap, true, {
                     factor: config?.limits?.codeModeBudgetFactor ?? 2,
                     ceiling: config?.limits?.codeModeMaxOutputTokens ?? 65_536,
                 })
-                : writeBudget)
-            : maxOutputFor(currentModel, config, definition.maxOutputTokens, { readOnly: reduced });
-        // Пропуск оператора прерывает ход, который идёт: `/skip` должен работать и
+                : writeCap)
+            : maxOutputFor(currentModel, config, definition.maxOutputTokens, { readOnly: reduced });        // Пропуск оператора прерывает ход, который идёт: `/skip` должен работать и
         // тогда, когда хост молчит. Без этого запрос ждёт своего ответа, а оператор
         // смотрит на прогон, который «не слышит» команду.
         const turn = new AbortController();
@@ -1630,13 +1665,23 @@ export async function runRole({
                 writePurpose = said || purposeFor('', wantedFiles);
                 const guides = guidesForPurpose(writePurpose);
                 // **Обратный запрос.** Роль может назвать файл и то, что в нём должно
-                // быть, — и тогда запись делает дом: узкий запрос модели, ответ кладётся
-                // на диск, и текст файла не проходит через контекст роли. Ворота при
-                // этом работают как раньше, но запись уже сделана.
+                // быть, — и тогда запись делает дом: отдельный запрос модели с
+                // увеличенным потолком вывода, ответ кладётся на диск, и текст файла
+                // не проходит через контекст роли. Ворота при этом работают как
+                // раньше, но запись уже сделана.
                 const back = backRequestOf(call.arguments);
                 let backDone = null;
                 if (back.wanted && backRequests < BACK_REQUEST_LIMIT) {
                     backRequests += 1;
+                    // **Потолок записи.** Оценка модели у ворот — сколько токенов
+                    // займёт запись. Он и задаёт потолок отдельного запроса на запись:
+                    // ответ — это целый файл, и урезанного потолка ему не хватит.
+                    const writeCap = writeBudgetFor(
+                        currentModel,
+                        config,
+                        definition.maxOutputTokens,
+                        back.estimate ?? writeEstimate,
+                    );
                     backDone = await runBackRequest({
                         client,
                         config,
@@ -1647,8 +1692,9 @@ export async function runRole({
                         path: back.path,
                         prompt: back.prompt,
                         purpose: writePurpose,
-                        estimate: writeEstimate,
-                        budget: writeBudget,
+                        how: back.how,
+                        estimate: back.estimate ?? writeEstimate,
+                        budget: writeCap,
                         root,
                         signal: turnSignal(),
                         notify: null,
@@ -1683,8 +1729,8 @@ export async function runRole({
                     if (block) items.push({ role: 'user', content: [textPart(block)] });
                 }
                 output = writeEstimate === null
-                    ? 'Write-ready. The next turn has the full output budget and the remaining tools: write every file of the step there, several calls in one turn.'
-                    : `Write-ready. The next turn has the output budget of ${writeBudget} tokens for the write, and the remaining tools: write every file of the step there, several calls in one turn.`;
+                    ? 'Write-ready. The writing tools are open: write every file of the step in one turn, several calls together. A back request writes the file for you, in a separate request of its own.'
+                    : `Write-ready. The writing tools are open, and the write of the step is budgeted at ${writeBudget} tokens. Write every file of the step in one turn, several calls together. A back request writes the file for you, in a separate request of its own with that budget.`;
                 if (writePurpose) output += ` The purpose of the write is «${writePurpose}».`;
                 if (backDone) {
                     output += ' ' + backRequestAnswer(backDone);
@@ -1709,8 +1755,8 @@ export async function runRole({
                 // The write waits for the next turn: the turn of the gate is the turn of the
                 // inspection, and its budget is the reduced one.
                 output = writeReady
-                    ? 'The write gate is open, but this turn was the turn of the inspection and its budget is the reduced one. Write the file in the next turn: every file of the step may be written there, several calls in one turn.'
-                    : 'The tool was not run: the write gate is closed. Call `write_ready` first — alone or together with your reads — and write the files in the next turn, where the writing budget is.';
+                    ? 'The write gate is open, but this turn was the turn of the inspection. Write the file in the next turn: every file of the step may be written there, several calls in one turn.'
+                    : 'The tool was not run: the write gate is closed. Call `write_ready` first — alone or together with your reads — and write the files in the next turn.';
             } else if (call.name === 'ask_user' && !inputChannel?.interactive) {
                 output = 'No interactive operator is available. Make a reasonable assumption, continue, and state it in your final answer.';
             } else if (call.name === WRITE_READY_TOOL.name && readyAtTurnStart) {

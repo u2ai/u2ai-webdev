@@ -356,3 +356,90 @@ test('a gate without a prompt opens the write as before', async () => {
         await rm(root, { recursive: true, force: true });
     }
 });
+
+test('the write window is not held open: the turns that only read cost a read', async () => {
+    // **Окно записи не держится открытым.** Раньше широкий потолок стоял с момента
+    // ворот и до конца записи, и читающие ходы между ними стоили как запись. Теперь
+    // потолок хода смотрит на то, что ход делает: читающий ход — урезанный.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-window-budget-'));
+    const { client, requests } = mockClient([
+        // Ворота: роль пишет сама, через write_file.
+        callsAnswer([{ name: 'write_ready', args: {} }]),
+        // Ход записи: инструмент записи на столе — потолок полный.
+        callsAnswer([{ name: 'write_file', args: { path: 'index.html', content: '<h1>Привет</h1>' } }]),
+        // Ответ роли: инструментов нет — ход только читает, и потолок урезанный.
+        callsAnswer([{ name: 'code', args: {
+            summary: 'The page is written.',
+            files: [],
+            commands: [],
+            notes: '',
+        } }]),
+    ]);
+
+    try {
+        await runRole({
+            client,
+            config: structuredClone(defaults),
+            role: 'builder',
+            input: 'Make the page.',
+            context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
+            root,
+            requireFiles: true,
+        });
+
+        const cap = requests[0]?.maxOutputTokens ?? 0;
+        assert.ok(cap > 0, 'the request has no output cap');
+        // Ход записи — полный: там пишется файл.
+        const writeTurn = requests[1]?.maxOutputTokens ?? 0;
+        assert.ok(writeTurn > cap, `the write turn is not wider than the read turn: ${writeTurn} <= ${cap}`);
+        // Ход ответа — тоже полный: отчёт пишется в схему, а не в файл.
+        const answerTurn = requests[2]?.maxOutputTokens ?? 0;
+        assert.equal(answerTurn, writeTurn);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('the back request writes the file in a request of its own, with the budget of the write', async () => {
+    // Ворота — интент. Дом берёт его и шлёт **отдельный** запрос на запись, с
+    // увеличенным потолком: ответ — это целый файл, и урезанного потолка ему мало.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-own-request-'));
+    const { client, requests } = mockClient([
+        callsAnswer([{ name: 'write_ready', args: {
+            path: 'index.html',
+            prompt: 'The page of the project.',
+            outputTokens: 40_000,
+        } }]),
+        // Отдельный запрос на запись.
+        textAnswer('<h1>Привет</h1>'),
+        callsAnswer([{ name: 'code', args: {
+            summary: 'The page is written.',
+            files: [],
+            commands: [],
+            notes: '',
+        } }]),
+    ]);
+
+    try {
+        await runRole({
+            client,
+            config: structuredClone(defaults),
+            role: 'builder',
+            input: 'Make the page.',
+            context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
+            root,
+            requireFiles: true,
+        });
+
+        // Запрос на запись — отдельный, и он шире хода роли.
+        const write = requests.find((request) => String(request?.instructions ?? '').includes('You write one file of a web project'));
+        assert.ok(write, 'the write request was not made');
+        const roleTurn = requests.find((request) => String(request?.instructions ?? '').includes('You are the builder'));
+        assert.ok(write.maxOutputTokens > roleTurn.maxOutputTokens,
+            `the write request is not wider than the turn of the role: ${write.maxOutputTokens} <= ${roleTurn.maxOutputTokens}`);
+        // И он несёт оценку модели — потолок посчитан по ней.
+        assert.ok(write.maxOutputTokens > 0);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
