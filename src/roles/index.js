@@ -48,6 +48,7 @@ import { createToolset } from '../agent/tools.js';
 import { toolSpecs as buildToolSpecs } from '../agent/tool-specs.js';
 import { createSubagentSpawner, subagentGateNote } from '../agent/subagent.js';
 import { codeModeInstruction, codeModeBudgetFor } from '../agent/code-mode.js';
+import { askSenior } from '../agent/senior.js';
 import { accessFacilityDescriptions } from '../access/facility.js';
 import { effortFor, kindEffortFor } from '../agent/pace.js';
 import { getModelProfile, maxOutputFor, snapEffort, writeBudgetFor } from '../model/profiles.js';
@@ -331,6 +332,14 @@ const MEMORY_LIMIT = 2;
  */
 const BACK_REQUEST_LIMIT = 3;
 /**
+ * Сколько раз роль может поговорить со старшей за шаг.
+ *
+ * Разговор со старшей — это отдельный запрос к модели, и роль, что спрашивает без
+ * конца, платит дважды за один и тот же вопрос. Два разговора на шаг — это
+ * «застрял и спросил», а не «перекладывает работу на старшую».
+ */
+const SENIOR_LIMIT = 2;
+/**
  * Сколько раз подряд роль может обращаться к одному файлу.
  *
  * Проверка — это один вызов. Три обращения к одному файлу подряд — это петля: роль рисует
@@ -375,6 +384,10 @@ const READ_ONLY_TOOLS = new Set([
     // It is a read — and it must be available before the write gate, because the role
     // often needs the code of the project **before** it writes anything.
     'copy_code',
+    // The talk with the senior is a read too: it asks a question and brings an answer,
+    // and it writes nothing. It must be available **before** the write gate: a role that
+    // is stuck while it looks around is exactly the role that needs to ask.
+    'ask_senior',
 ]);
 const REVIEW_TOOLS = new Set(['read_file', 'find_line']);
 
@@ -929,6 +942,14 @@ export async function runRole({
         startedStages: runContext?.startedStages ?? null,
     });
     if (gateNote) instructions += `\n\n${gateNote}`;
+    // **Старшая модель для разговора.** Это та же модель, что и у роли `advisor`:
+    // она сильнее и видит проект таким, какой он сейчас. Лестница роли `advisor`
+    // (`house.ranks.roles.advisor`) и есть её место в семействе — `[1]`, то есть
+    // старшая из двух.
+    const seniorOf = resolveRole('advisor', config, { stage: 'advisor', phase: 'work' });
+    const seniorModel = seniorOf?.model ?? null;
+    const seniorEffort = seniorOf?.effort ?? null;
+
     // The toolset of a role reads through the map of the run and remembers its answers in
     // the context of the run.
     const tools = toolset ?? createToolset({
@@ -953,6 +974,27 @@ export async function runRole({
         // Гайды назначения для программы Code Mode: она знает стандарты той работы,
         // что делает, и они едут вместе с ней.
         purposeGuides: (purpose) => guidesForPurpose(purpose),
+        // **Разговор со старшей.** Роль, что застряла, спрашивает её сама — и ответ
+        // приходит в тот же ход. Младшая модель не ходит по кругу одна.
+        askSenior: async (args) => await askSenior({
+            client,
+            model: seniorModel,
+            effort: seniorEffort,
+            question: String(args?.question ?? ''),
+            context: String(args?.context ?? ''),
+            step: context?.step ?? null,
+            budget: maxOutputFor(seniorModel, config, null, { readOnly: true }),
+            // Сигнал **хода**, а не стадии: ход отменили — и разговор обрывается
+            // вместе с ним. Иначе отменённый ход оставил бы запрос в сети.
+            signal: turnSignal(),
+            turnTimeoutMs: context?.turnTimeoutMs ?? null,
+            notify,
+        }),
+        seniorClient: client,
+        seniorModel,
+        seniorEffort,
+        seniorStep: context?.step ?? null,
+        seniorBudget: maxOutputFor(seniorModel, config, null, { readOnly: true }),
     });
     // A delegated role never hands work over again: the hand-over is one level deep.
     const roleToolNames = inputChannel?.interactive && config?.tools?.ask_user !== false
@@ -1087,6 +1129,8 @@ export async function runRole({
     // Обратный запрос: файл, который роль попросила написать, и что она сказала о нём.
     // Пустой `prompt` — обратного запроса не было, и ворота открылись как обычно.
     let backRequests = 0;
+    // Сколько раз роль поговорила со старшей: и это число ограничено.
+    let seniorTalks = 0;
     let writeCraftSent = false;
     let doneSent = false;
     let refusalRecovered = false;
@@ -1673,6 +1717,21 @@ export async function runRole({
                 output = 'Write-ready was already signaled; continue with the requested action.';
             } else if (call.name === WRITE_READY_TOOL.name) {
                 output = 'write_ready is not a tool of this role: it has no writing tools to unlock.';
+            } else if (call.name === 'ask_senior') {
+                // Разговор со старшей — их число ограничено: роль, что спрашивает без
+                // конца, платит дважды за один и тот же вопрос.
+                if (seniorTalks >= SENIOR_LIMIT) {
+                    output = `The tool failed: this role has already talked to the senior ${SENIOR_LIMIT} times. `
+                        + 'Decide with what you know: make the reasonable choice, say in the report what you '
+                        + 'assumed, and go on with the step.';
+                } else {
+                    seniorTalks += 1;
+                    try {
+                        output = await tools.execute(call.name, call.arguments ?? {});
+                    } catch (error) {
+                        output = `The tool failed: ${error?.message ?? String(error)}`;
+                    }
+                }
             } else if (call.name === 'subagent') {
                 if (delegationUsed) {
                     output = 'The tool failed: this role has already handed work over once. Continue with your own step.';

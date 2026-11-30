@@ -53,6 +53,7 @@ import { passTask, passNote, isDraftPass } from './pass-tasks.js';
 import { contractNote } from './contract.js';
 import { isWaiting } from './contract.js';
 import { advisorWanted, consultAdvisor } from './advisor.js';
+import { MIN_TURN_TIMEOUT_MS } from '../config/constants.js';
 import { wordsOfAnswer } from '../roles/index.js';
 /** The directory inside the run that holds the reports of the steps. */
 export const STEPS_DIR = 'steps';
@@ -998,19 +999,28 @@ export async function resumablePass(root, config = {}, id = null, step = {}, pla
  * `href="/x.html"`, `url(y.png)`. The links to the outside are not names of files of the
  * проект, and they are left alone.
  *
+ * **Файл, который напишет другой шаг плана, — не пропавший.** Шаг разметки ссылается на
+ * `main.js`, и `main.js` напишет шаг кода после него: это не ошибка порядка, это план.
+ * Ошибка порядка — это ссылка на файл, которого **никто** не напишет.
+ *
  * @param {string} root the working directory of the project
  * @param {string} content the text of the file
- * @param {{ own?: string[], skip?: string[] }} [options]
+ * @param {{ own?: string[], skip?: string[], planned?: string[] }} [options]
  *   `own` — the file itself: it does not reference itself. `skip` — the files that are
- *   written by the role right now: they are there.
+ *   written by the role right now: they are there. `planned` — the files of the other steps
+ *   of the plan: they will be there.
  * @returns {Promise<string[]>} the names of the files, that are not there
  * @exports
  * @ai.hint io
  */
-export async function missingReferences(root, content, { own = [], skip = [] } = {}) {
+export async function missingReferences(root, content, { own = [], skip = [], planned = [] } = {}) {
     const text = String(content ?? '');
     if (!text) return [];
     const mine = new Set([...own, ...skip].map((item) => String(item ?? '').trim().toLowerCase()).filter(Boolean));
+    // Файлы, которые напишет другой шаг: их не хватает только пока.
+    const later = new Set((Array.isArray(planned) ? planned : [])
+        .map((item) => String(item ?? '').trim().replace(/\\/g, '/').toLowerCase())
+        .filter(Boolean));
     const named = new Set();
     // `import './x.scss'`, `from './x.js'`, `href="/x.html"`, `src="x.png"`, `url(y.svg)`.
     //
@@ -1020,7 +1030,10 @@ export async function missingReferences(root, content, { own = [], skip = [] } =
     let match = re.exec(text);
     while (match) {
         const raw = String(match[1] ?? match[2] ?? '').trim();
-        if (raw && !/^(?:https?:|data:|\/\/|#|mailto:|javascript:)/i.test(raw)) {
+        // Ссылка на внешнее — не имя файла проекта: `https:`, `data:`, `mailto:`, `tel:`,
+        // `sms:` и якорь. `tel:0105236869` — это телефон, а не файл, который кто-то
+        // должен был написать.
+        if (raw && !/^(?:https?:|data:|mailto:|tel:|sms:|blob:|about:|javascript:|\/\/|#)/i.test(raw)) {
             named.add(raw.split('?')[0].split('#')[0]);
         }
         match = re.exec(text);
@@ -1032,10 +1045,22 @@ export async function missingReferences(root, content, { own = [], skip = [] } =
         if (mine.has(base.toLowerCase())) continue;
         // The file may be named by its path in the проект, not only by its name.
         const candidates = [base, raw.replace(/^\.?\//, '')];
+        // **Относительный импорт разрешается от каталога файла**, а не от корня
+        // проекта: `src/main.js` с `import './styles.scss'` ссылается на
+        // `src/styles.scss`. Раньше проверка искала только от корня, и живой файл
+        // объявлялся «ссылкой на пустоту».
+        const dir = path.posix.dirname(String(own[0] ?? '').replace(/\\/g, '/'));
+        if (dir && dir !== '.') candidates.push(path.posix.join(dir, base));
         let found = false;
         for (const candidate of candidates) {
             const abs = path.resolve(root, candidate);
             if (await stat(abs).then((info) => info.isFile()).catch(() => false)) {
+                found = true;
+                break;
+            }
+            // Файл, который напишет другой шаг плана, будет — но не сейчас.
+            if (later.has(candidate.replace(/\\/g, '/').toLowerCase())
+                || later.has(base.toLowerCase())) {
                 found = true;
                 break;
             }
@@ -1214,7 +1239,6 @@ export async function runStepStage({
     //
     // Тишина — это не зависание: зависание — это молчание при работающем прогоне. Хост,
     // который думает, отвечает потоком, и поток идёт: пока идут байты, таймаут молчит.
-    const MIN_TURN_TIMEOUT_MS = 600_000;
     const turnTimeoutMs = turnLimit ?? (stepBudget > 0
         ? Math.max(MIN_TURN_TIMEOUT_MS, Math.round(stepBudget / 8))
         : null);
@@ -1338,6 +1362,9 @@ export async function runStepStage({
                     signal,
                     runContext,
                     stage: stageName,
+                    // Тот же лимит хода, что и у роли шага: советник — часть шага,
+                    // и его молчание не должно стоить стадии больше, чем молчание роли.
+                    turnTimeoutMs,
                 })
                 : { text: '', data: null, cached: false, warnings: [], turns: 0, usage: null, model: null };
             if (advice.text) {
@@ -1601,11 +1628,23 @@ async function runStepPass({
         // при этом импортирует `styles.scss`, которого нет: следующий шаг читает пустоту.
         // Run знает, кто владеет каким файлом, и говорит об этом — файл дожидается своего
         // шага, а прогон не тратит деньги на починку.
+        //
+        // **Файл, который напишет другой шаг плана, — не ошибка.** Шаг разметки ссылается
+        // на `main.js`, и `main.js` напишет шаг кода после: порядок плана — это порядок
+        // плана, а не ошибка порядка.
+        const plannedFiles = (Array.isArray(plan?.steps) ? plan.steps : [])
+            .flatMap((item) => (Array.isArray(item?.files) ? item.files : []))
+            .map((item) => String(item ?? '').trim())
+            .filter(Boolean);
         for (const file of files) {
             const rel = String(file?.path ?? '').trim();
             const content = typeof file?.content === 'string' ? file.content : null;
             if (!rel || content === null) continue;
-            for (const missing of await missingReferences(root, content, { own: [rel], skip: own })) {
+            for (const missing of await missingReferences(root, content, {
+                own: [rel],
+                skip: own,
+                planned: plannedFiles,
+            })) {
                 warnings.push(`Шаг ${step.id}: файл ${rel} ссылается на ${missing}, которого ещё `
                     + 'нет на диске — шаг, который его пишет, должен идти раньше.');
             }

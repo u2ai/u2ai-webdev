@@ -29,6 +29,7 @@ import {
     readProgress,
 } from '../src/agent/work-plan.js';
 import { STAGES, STAGE_NAMES, stageByName, stageOrder, enabledStages, stageDependencies, resumeStageName } from '../src/stages/index.js';
+import { MIN_TURN_TIMEOUT_MS } from '../src/config/constants.js';
 import { runPipeline, resumePipeline, pipelineFiles, NON_FATAL_STAGE_NAMES } from '../src/pipeline.js';
 import { createJobManager, jobId } from '../src/jobs/manager.js';
 
@@ -934,8 +935,11 @@ test('the budget of a step is a part of the budget of the stage', async () => {
 
     assert.equal(seen.length, 1);
     // Бюджет стадии — 600 000 * 2 (два шага), один шаг — половина, ход — восьмая
-    // часть шага: 75 000 мс.
-    assert.equal(seen[0], 75_000);
+    // часть шага: 75 000 мс. Но **минимум хода — десять минут**: таймаут хода — это
+    // тишина сокета, а модель, что думает над таблицей стилей, молчит минутами.
+    // Прогон и стадия шага считают одно и то же, иначе лимит прогона мёртв.
+    assert.equal(seen[0], MIN_TURN_TIMEOUT_MS);
+    assert.equal(seen[0], 600_000);
 });
 
 test('a stopped run says where it stood', async () => {

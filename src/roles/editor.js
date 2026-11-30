@@ -68,12 +68,23 @@ export const SVG_RULES = `### The rules of the SVG
   file. Never invent a pixel font out of rectangles and hope that it spells the name — read the
   letters of the name you wrote, letter by letter. The text of a picture belongs inside the
   \`viewBox\`: a wordmark that is cut off at the edge is a broken wordmark.
-- **A change is a patch.** To change one part of an SVG: \`find_line\` for the numbers of the
-  place, \`read_file\` for that range, \`patch_file\` for those lines (or \`replace_text\` for a
-  unique string). Do not rewrite the whole file for one attribute, and do not touch the
-  \`viewBox\` unless the task says so.
 - **The file is finished.** No placeholder rectangle instead of a drawing, no "the rest of the
   icon".`;
+
+/**
+ * Правила ремесла SVG об **инструментах**.
+ *
+ * Этот кусок едет только в ход роли, что пишет сама: в обратном запросе инструментов
+ * нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const SVG_TOOL_RULES = `- **A change is a patch.** To change one part of an SVG: \`find_line\` for the numbers of the
+  place, \`read_file\` for that range, \`patch_file\` for those lines (or \`replace_text\` for a
+  unique string). Do not rewrite the whole file for one attribute, and do not touch the
+  \`viewBox\` unless the task says so.`;
 
 /**
  * The craft of the picture: the rules that hold for a raster asset.

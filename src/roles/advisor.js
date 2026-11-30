@@ -81,7 +81,9 @@ Rules:
 - Read the project before you advise. The code that is already there is the context of the
   advice: the names, the tokens and the modules that are already committed to are the ground
   the advice must stand on. Read a relevant file at most once; use \`find_line\` for a detail in
-  a large file.
+  a large file. **Read the one or two files that matter, not every file of the step**: a
+  list of what is on the disk is given to you, and a file that does not change your advice
+  is a file you did not have to open.
 - Say what is worth doing, and what is a trap in this particular step. A generic reminder that
   would be true of any project is worth nothing here: either it is specific to this step, or
   it is not advice.

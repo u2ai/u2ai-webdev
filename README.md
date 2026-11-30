@@ -1040,6 +1040,40 @@ kind of the file, and the standards of the purpose the role named. The knowledge
 same moment — when the file is written — and it costs the same in the narrow request that it
 would have cost in the wide one.
 
+### The dialogue with the senior
+
+The house has two halves of a model family: a junior that writes and a senior that thinks. The
+senior is asked **before** a step — the adviser reads the project and says how the step is
+better done — and the junior takes what is worth taking.
+
+But a counsel before the work is not enough. In the middle of a step the junior runs into
+something it cannot decide alone: two ways of doing the work that both look defensible, a
+criterion it cannot meet, a result it already tried and still got wrong. And there was nobody
+to ask: the adviser had already spoken, once, before anything was written.
+
+So the junior has the senior **one question away**: the tool `ask_senior`.
+
+| | the adviser | `ask_senior` |
+|---|---|---|
+| When | before the step, once | in the middle of the work, as often as needed |
+| What it sees | the project before anything is written | the project as it is now, half-done |
+| Who asks | the run, on its own | the role, when it is stuck |
+| The answer | a block in the request of the step | the answer of the tool, in the same turn |
+
+The question goes as a narrow request of its own — the question, the context the senior
+cannot see, and the step — and the answer comes back as the answer of the tool, into the
+conversation of the role. The history of the role does not travel with it: the senior gets
+the question, not the whole run.
+
+The senior of the house is the same model the adviser uses (`gpt-6.2-sol` in the family
+`gpt`), and the roles that work are the junior ones (`gpt-6.1-terra`). A dialogue between
+two models of one family is worth something; a dialogue with oneself is worth nothing.
+
+The advice of the adviser is a counsel and is cached on the disk of the run: the same
+question against the same project gets the same answer, and a continued run does not pay for
+it twice. The dialogue of `ask_senior` is not cached — it is a live question about a live
+moment, and the same question asked twice in the same step would get the same answer twice.
+
 ### The writing of several files
 
 A step often owns more than one file, and a role writes them in one turn: several `write_file`

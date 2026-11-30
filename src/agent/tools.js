@@ -480,7 +480,7 @@ async function entryPage(root, page = '') {
  * @returns {{ execute: (name: string, args: object) => Promise<string>, specs: object[],
  *   specsFor: Function, setWriteDirs: Function, writeDirs: Function }}
  */
-export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null, purposeGuides = null }) {
+export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null, purposeGuides = null, askSenior = null, seniorClient = null, seniorModel = null, seniorEffort = null, seniorStep = null, seniorBudget = null }) {
     const mcpTools = mcpToolEntries(mcp);
     const mcpSpecs = mcpTools.map((entry) => ({
         type: 'function',
@@ -1390,6 +1390,30 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     limit,
                     source: source === GUIDANCE_SOURCE.cli ? GUIDANCE_SOURCE.cli : GUIDANCE_SOURCE.bundled,
                 });
+            }
+            case 'ask_senior': {
+                // Разговор со старшей: вопрос роли уходит отдельным запросом, и ответ
+                // приходит в тот же ход. Это не совет «до шага» — это ответ посреди
+                // работы, когда младшая модель застряла.
+                if (typeof askSenior !== 'function') {
+                    return 'The senior is not available in this run.';
+                }
+                const asked = await askSenior({
+                    client: seniorClient ?? null,
+                    model: seniorModel ?? null,
+                    effort: seniorEffort ?? null,
+                    question: String(args.question ?? ''),
+                    context: String(args.context ?? ''),
+                    step: seniorStep ?? null,
+                    budget: seniorBudget ?? null,
+                    signal,
+                    notify,
+                });
+                if (!asked.ok) {
+                    return `The senior did not answer: ${asked.error}. Go on with what you know, `
+                        + 'or say in the notes of the answer what you could not decide.';
+                }
+                return asked.text;
             }
             case 'fetch_url': {
                 const answer = await fetchPage({

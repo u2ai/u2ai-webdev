@@ -431,6 +431,8 @@ export const defaults = {
     delegate: true,
     /** Write a program and run it in a sandbox, instead of calling the tools one by one. */
     code_mode: true,
+    /** Ask the senior model of the house a question in the middle of the work. */
+    ask_senior: true,
     /** Call the external `ai-decompose` CLI. */
     external_decompose: true,
     /** Call the external `ai-measure` CLI. */

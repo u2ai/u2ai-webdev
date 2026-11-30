@@ -136,6 +136,14 @@ export function contentOf(answer = null) {
 /**
  * Инструкции узкого запроса: пиши один файл и отвечай его текстом.
  *
+ * **Окно записи едет сюда.** Ремесло файла и границы шага нужны тому, кто пишет текст,
+ * — а текст пишет модель в этом запросе. Раньше окно приходило в контекст роли
+ * следующим ходом, уже после записи: правила приходили слишком поздно, и файл был
+ * написан без них.
+ *
+ * Правил инструментов здесь нет: инструментов в узком запросе нет, и упоминать
+ * `patch_file` — упоминать то, чего нет.
+ *
  * @param {{ role?: string, path?: string, kind?: string|null, craft?: string, guides?: string }} request
  * @returns {string}
  * @exports
@@ -148,10 +156,6 @@ export function backRequestInstructions({ role = '', path = '', kind = null, cra
         '- The answer **is** the text of the file: no preamble, no explanation, no markdown',
         '  fence around it, no note about what you did. The host writes the answer on the disk',
         '  under the exact path it gave you.',
-        '- The file is finished: no placeholder, no "the rest is left as an exercise", no empty',
-        '  function that only repeats its comment.',
-        '- Keep the style of the project: its naming, its formatting, its module format, its',
-        '  comments.',
     ];
     if (path) lines.push('', `- The file is \`${path}\`${kind ? ` (${kind})` : ''}.`);
     if (craft) lines.push('', craft);
@@ -191,12 +195,23 @@ export function backRequestInput({ path = '', prompt = '', step = null, current 
  * @exports
  * @ai.hint pure
  */
+/**
+ * Окно записи и ремесло файла для узкого запроса.
+ *
+ * Здесь **окно записи** — то, что верно при любом способе записи: файл должен быть
+ * закончен, путь — точным, стиль — стилем проекта. И ремесло вида файла: оно и есть
+ * разница между файлом, который собрали, и файлом, который сделали.
+ *
+ * Правил инструментов тут нет: в узком запросе инструментов нет.
+ *
+ * @param {string} role the role that writes
+ * @param {string} path the path of the file
+ * @returns {string}
+ * @exports
+ * @ai.hint pure
+ */
 export function craftFor(role = '', path = '') {
-    const parts = chunksFor({ role, phase: PHASES.WRITE, files: [path] })
-        .filter((chunk) => String(chunk?.id ?? '') !== 'write')
-        .map((chunk) => String(chunk?.text ?? '').trim())
-        .filter(Boolean);
-    return parts.join('\n\n');
+    return chunkText(chunksFor({ role, phase: PHASES.WINDOW, files: [path] }));
 }
 
 /**

@@ -167,6 +167,90 @@ test('the gate writes the file the role asked for, and the role never sees its t
     }
 });
 
+test('the window of the write goes with the back request, not after it', async () => {
+    // **Порядок важен.** Окно записи должно быть в узком запросе — там, где пишется
+    // текст файла. Раньше оно приходило в контекст роли следующим ходом, уже после
+    // записи: правила приходили слишком поздно, и файл был написан без них.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-window-'));
+    const { client, requests } = mockClient([
+        callsAnswer([{ name: 'write_ready', args: {
+            path: 'src/styles.scss',
+            prompt: 'The stylesheet of the project.',
+        } }]),
+        textAnswer('.a { color: red; }'),
+        callsAnswer([{ name: 'code', args: {
+            summary: 'The styles are written.',
+            files: [],
+            commands: [],
+            notes: '',
+        } }]),
+    ]);
+
+    try {
+        await runRole({
+            client,
+            config: structuredClone(defaults),
+            role: 'builder',
+            input: 'Write the styles.',
+            context: { step: { id: 's1', title: 'Styles', files: ['src/styles.scss'], criteria: [] } },
+            root,
+            requireFiles: true,
+        });
+
+        // Узкий запрос несёт окно записи: файл должен быть закончен, путь — точным.
+        const narrow = requests.find((request) => String(request?.instructions ?? '').includes('You write one file of a web project'));
+        assert.ok(narrow, 'the narrow request was not made');
+        const window = String(narrow.instructions);
+        assert.match(window, /The file is finished/, 'the window of the write did not go with the back request');
+        assert.match(window, /Do not write outside the step/);
+        assert.match(window, /Keep the style of the project/);
+
+        // И ремесло вида файла: у таблицы стилей — свои правила.
+        assert.match(window, /The cascade is held by the layers/);
+
+        // **Правил инструментов там нет**: в узком запросе инструментов нет, и
+        // упоминать `patch_file` — упоминать то, чего нет.
+        assert.doesNotMatch(window, /patch_file/);
+        assert.doesNotMatch(window, /batch/);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('the role that writes the file herself still gets the rules of the tools', async () => {
+    // Вторая дорога: роль пишет сама, и тогда окно записи приходит в её ход — с
+    // правилами инструментов, которых в обратном запросе нет и быть не может.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-window-2-'));
+    const { client, requests } = mockClient([
+        callsAnswer([{ name: 'write_ready', args: {} }]),
+        callsAnswer([{ name: 'write_file', args: { path: 'index.html', content: '<h1>Привет</h1>' } }]),
+        callsAnswer([{ name: 'code', args: {
+            summary: 'The page is written.',
+            files: [],
+            commands: [],
+            notes: '',
+        } }]),
+    ]);
+
+    try {
+        await runRole({
+            client,
+            config: structuredClone(defaults),
+            role: 'builder',
+            input: 'Make the page.',
+            context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
+            root,
+            requireFiles: true,
+        });
+
+        const conversation = JSON.stringify(requests[1]?.input ?? []);
+        assert.match(conversation, /patch_file/, 'the rules of the tools did not come to the role');
+        assert.match(conversation, /batch/);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 test('the back request of the gate tells the role what happened', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-answer-'));
     const { client, requests } = mockClient([

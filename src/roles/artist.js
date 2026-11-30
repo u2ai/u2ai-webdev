@@ -59,11 +59,7 @@ export const maxTurns = 16;
  * @ai.hint pure
  */
 export const ARTIST_RULES = `#### The rules that hold for every graphic
-- The bytes of a picture are not text: never write a picture with \`write_file\`. Put the
-  prepared file on its place with \`copy_path\`, convert it with \`magick\`, or let the bridge
-  draw it.
-- One picture, one drawing, one check. Draw the picture, look at it once with \`image_size\`
-  (the size of the file is read from its bytes, and it costs nothing), and if it is what the
+- One picture, one drawing, one check. Draw the picture, look at it once, and if it is what the
   step asked for, stop. A picture you keep redrawing because the last one was "almost right" is never
   right: the step asks for a picture that fits the design, not a perfect one. If two
   drawings in a row did not satisfy you, take the better of the two and say in the report
@@ -82,9 +78,7 @@ export const ARTIST_RULES = `#### The rules that hold for every graphic
 - A picture that is a **shape, a sign, a letter or a line** is a vector, not a raster: a
   menu icon, a chevron, a badge, a logo, a social sign, a bullet, a divider, an ornament.
   A raster of such a thing is scaled by the browser into mush, and it weighs more than the
-  vector it came from. Vectorize it: \`call_ai_image\` with
-  \`["vectorize", "<source>", "--out", "<file.svg>"]\`, and put the \`.svg\` where the markup
-  links it.
+  vector it came from. Vectorize it, and put the \`.svg\` where the markup links it.
 - A picture that is a **photograph, a texture or a gradient** stays a raster: a chess piece
   on a board, a photograph of a person, a noise. Vectorizing it makes it worse, and the
   file becomes bigger. Leave it alone.
@@ -97,6 +91,26 @@ export const ARTIST_RULES = `#### The rules that hold for every graphic
 - Vectorize every raster of the step that is a shape, and say in the report which ones you
   vectorized and which ones stayed raster — and why. The step that asks for the graphics of
   the page and gets only rasters has not been done.`;
+
+/**
+ * Правила ремесла графики об **инструментах**.
+ *
+ * Этот кусок едет только в ход роли, что пишет сама: в обратном запросе инструментов
+ * нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const ARTIST_TOOL_RULES = `- The bytes of a picture are not text: never write a picture with \`write_file\`. Put the
+  prepared file on its place with \`copy_path\`, convert it with \`magick\`, or let the bridge
+  draw it.
+- One picture, one drawing, one check. Look at the drawing once with \`image_size\` (the size
+  of the file is read from its bytes, and it costs nothing), and if it is what the step asked
+  for, stop.
+- A picture that is a **shape, a sign, a letter or a line** is a vector: vectorize it with
+  \`call_ai_image\` and \`["vectorize", "<source>", "--out", "<file.svg>"]\`, and put the
+  \`.svg\` where the markup links it.`;
 
 /**
  * The instructions of the artist: the spine of the work, not the craft of a graphic.

@@ -89,7 +89,7 @@ export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
 - Split the styles into partials only when the step names the partials as well. The order of the
   imports follows the order of the layers.
 - A \`@use\` names a file that has to be on the disk. Before you write a \`@use\`, make sure that
-  the file is there (look for it with \`list_files\`): a partial of Sass is a file whose name
+  the file is there: a partial of Sass is a file whose name
   starts with an underscore (\`src/_variables.scss\`), and the \`@use\` names it without the
   underscore (\`@use 'variables'\`). A \`@use\` of a file that was never written breaks the build
   of the project — the page stays without styles.
@@ -113,6 +113,21 @@ export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
   nesting, the cascade layers, \`:has()\`, the container queries, the subgrid, \`color-mix()\`,
   \`oklch()\`, \`light-dark()\`. The features that are behind a flag, behind an origin trial or
   only in a draft are not used: look it up with the \`web_guidance\` tool when you rely on it.`].join('\n\n');
+
+/**
+ * Правила ремесла стилей об **инструментах**.
+ *
+ * Этот кусок едет только в ход роли, что пишет сама: в обратном запросе инструментов
+ * нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const STYLE_TOOL_RULES = `- Look the guides up with the \`web_guidance\` tool before you write the rules of a layout, an
+  animation or a scroll: the platform of today already holds the answer.
+- Look for a file with \`list_files\` before you write a \`@use\` of it: a file that is not there
+  is a file nobody wrote.`;
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the styles.

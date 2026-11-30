@@ -722,6 +722,34 @@ export const TOOL_SPECS = Object.freeze({
         roles: ['planner', 'architect', 'coder', 'markup', 'styler', 'animator', 'illustrator',
             'editor', 'auditor'],
     },
+    ask_senior: {
+        configKey: 'ask_senior',
+        description: 'Ask the senior model of the house a question about the work you are doing, and '
+            + 'get its answer in the next turn. The senior is a different, stronger model: it sees '
+            + 'the project the way it is now and answers the one question you ask. '
+            + 'Ask it when you are **stuck** — when two ways of doing the step are both defensible '
+            + 'and you cannot tell which one the step wants; when the criteria of the step cannot '
+            + 'be met by the obvious approach; when you have already tried and the result is still '
+            + 'wrong. '
+            + 'Do not ask it what you could read or find yourself: that is a round trip paid for '
+            + 'nothing. Ask it the question whose answer changes what you write. '
+            + 'The answer is counsel, not an order: take what is worth taking, leave what is not, '
+            + 'and say in your report what you took. The question and the answer are the dialogue.',
+        parameters: {
+            type: 'object',
+            properties: {
+                question: str('The question to the senior, in a few words: what you are trying to do, '
+                    + 'what you tried, and what you cannot decide on your own. Name the files and '
+                    + 'the criteria of the step.'),
+                context: str('Anything the senior cannot see by itself: the code you tried, the error '
+                    + 'you got, the two ways of doing the step you are choosing between.'),
+            },
+            required: ['question'],
+            additionalProperties: false,
+        },
+        required: ['question'],
+        roles: ['builder', 'coder', 'markup', 'styler', 'animator', 'artist', 'editor', 'iconifier'],
+    },
     magick: {
         configKey: 'image_magick',
         description: 'Run ImageMagick on the pictures of the project: the arguments are the arguments '

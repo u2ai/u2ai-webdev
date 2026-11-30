@@ -49,9 +49,6 @@ export const maxTurns = 24;
  * @ai.hint pure
  */
 export const CODE_RULES = [CORE, HTML, `#### The boundaries of the work
-- The platform of today comes before the habit of yesterday: look the guides up with the
-  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they
-  say.
 - Follow the structure and the tokens of the architect. A file that is not in the plan is not
   created.
 - The environment is the work of another stage: the manifest, the lock file and the config of
@@ -81,26 +78,41 @@ export const CODE_RULES = [CORE, HTML, `#### The boundaries of the work
   whole project is how a run turns a working page into a broken one.
 - The work is checked by the compiler, not by the eye: read what the compiler says about
   your own files and fix that. Never judge the syntax of the code by reading it.
-- Give the program its arguments: \`run_command\` takes the program and the arguments as a JSON
-  array. A program without its arguments (a bare \`node\`) waits for the input and brings
-  nothing back.
 - Write the code for the browser that the project supports, and for the state the interface has:
   the long text, the empty list, the slow connection, the keyboard.
 - Read the files you change first, and follow the style of the project: its naming, its module
   format, its import order, its lint rules.
 - **Never count the lines of a file yourself.** A number you counted is a number you got
-  wrong — and the patch does not land. The number of the line comes from \`find_line\`: it
-  finds the place and tells you the number. The same holds for the code you need as it is:
-  take it with \`copy_code\`, which finds the declaration by its name and gives you its
-  text, byte for byte.
+  wrong — and the change does not land. The address of a place comes from the tools of the
+  project, never from your memory of it.
 - **Never retell the code of the project from memory.** A retelling is a different code: the
-  names drift, the body shrinks, the details are invented. When you need the code of the
-  project as it is — to move it, to adapt it, to put it in another file — take it with
-  \`copy_code\`: name the declaration, and the tool answers with its text, byte for byte.
-  The name is enough; do not hunt for the line numbers, the tool finds the place itself.
-  The same holds inside a program: \`code_mode\` reaches the files of the project through
-  the access, so a program copies the bytes and writes the bytes, without the code passing
-  through your context.`].join('\n\n');
+  names drift, the body shrinks, the details are invented. The code of the project, as it is,
+  is taken from the project — byte for byte — and not from your memory of it.`].join('\n\n');
+
+/**
+ * Правила ремесла кода об **инструментах**.
+ *
+ * Этот кусок едет только в ход роли, что пишет сама: в обратном запросе инструментов
+ * нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const CODE_TOOL_RULES = `- The platform of today comes before the habit of yesterday: look the guides up with the
+  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they
+  say.
+- Give the program its arguments: \`run_command\` takes the program and the arguments as a JSON
+  array. A program without its arguments (a bare \`node\`) waits for the input and brings
+  nothing back.
+- **Never count the lines of a file yourself.** The number of the line comes from
+  \`find_line\`: it finds the place and tells you the number. The same holds for the code you
+  need as it is: take it with \`copy_code\`, which finds the declaration by its name and
+  gives you its text, byte for byte. The name is enough; do not hunt for the line numbers,
+  the tool finds the place itself.
+- The same holds inside a program: \`code_mode\` reaches the files of the project through the
+  access, so a program copies the bytes and writes the bytes, without the code passing
+  through your context.`;
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the code.

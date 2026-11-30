@@ -147,11 +147,11 @@ test('the parts of the instructions come in their own moment', () => {
     assert.deepEqual(read.map((chunk) => chunk.id), ['read']);
 
     const write = chunksFor({ role: 'styler', phase: PHASES.WRITE, files: ['src/styles.scss'] });
-    assert.deepEqual(write.map((chunk) => chunk.id), ['write', 'styles']);
+    assert.deepEqual(write.map((chunk) => chunk.id), ['write', 'styles', 'styles-tools']);
 
     // A step of several kinds of files brings the craft of each of them.
     const both = chunksFor({ role: 'markup', phase: PHASES.WRITE, files: ['index.html', 'assets/logo.svg'] });
-    assert.deepEqual(both.map((chunk) => chunk.id), ['write', 'markup', 'svg']);
+    assert.deepEqual(both.map((chunk) => chunk.id), ['write', 'markup', 'markup-tools', 'svg', 'svg-tools']);
 
     const done = chunksFor({ role: 'styler', phase: PHASES.DONE, files: ['src/styles.scss'] });
     assert.deepEqual(done.map((chunk) => chunk.id), ['done']);
@@ -159,7 +159,24 @@ test('the parts of the instructions come in their own moment', () => {
     // The craft follows the file, not the role: the styles of a step of the markup are the
     // rules of the styles.
     const styles = chunksFor({ role: 'markup', phase: PHASES.WRITE, files: ['src/styles.scss'] });
-    assert.deepEqual(styles.map((chunk) => chunk.id), ['write', 'styles']);
+    assert.deepEqual(styles.map((chunk) => chunk.id), ['write', 'styles', 'styles-tools']);
+});
+
+test('the window of the write has no rules of the tools', () => {
+    // Окно записи едет в обратный запрос, где инструментов нет. Правило про
+    // `patch_file` там было бы про инструмент, которого нет.
+    const window = chunksFor({ role: 'styler', phase: PHASES.WINDOW, files: ['src/styles.scss'] });
+    assert.deepEqual(window.map((chunk) => chunk.id), ['window', 'styles']);
+
+    // Общее окно едет — и оно говорит, что файл должен быть закончен.
+    const text = chunkText(window);
+    assert.match(text, /The file is finished/);
+    assert.match(text, /Do not write outside the step/);
+
+    // А правил инструментов нет.
+    assert.doesNotMatch(text, /patch_file/);
+    assert.doesNotMatch(text, /batch/);
+    assert.doesNotMatch(text, /find_line/);
 });
 
 test('the craft of the styles is the craft of the styles and not of the code', () => {

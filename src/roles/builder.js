@@ -17,7 +17,7 @@
  *
  * @depends roles/untrusted
  * @usedBy roles/index, roles/chunks, stages/write
- * @exports name, schema, tools, maxTurns, instructions, BUILDER_RULES
+ * @exports name, schema, tools, maxTurns, instructions, BUILDER_RULES, BUILDER_TOOL_RULES
  * @ai.tags roles, builder, write
  * @ai.hint pure
  * @changed 2026-11-25 Одна роль пишет всё: разметку, стили, код и движение.
@@ -43,7 +43,7 @@ export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'delete_file', 'make_dir',
     'copy_path', 'copy_code', 'search_files', 'run_command', 'read_skill', 'web_guidance',
     'call_ai_memory', 'download_font',
-    'screenshot', 'subagent', 'compare_images', 'code_mode',
+    'screenshot', 'subagent', 'compare_images', 'code_mode', 'ask_senior',
     ...economyTools(),
     devToolsMarker(),
 ];
@@ -61,33 +61,29 @@ export const maxTurns = 24;
  * @exports
  * @ai.hint pure
  */
+/**
+ * Ремесло `builder`, общее для обеих дорог записи.
+ *
+ * Здесь нет ничего об инструментах: обратный запрос идёт к модели **без**
+ * инструментов, и правило про `patch_file` там было бы про инструмент, которого
+ * нет. Правила инструментов — в `BUILDER_TOOL_RULES`.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
 export const BUILDER_RULES = [CORE, `#### The rules that hold for every file
 - The files of the step are yours to write: the markup, the styles and the scripts alike.
   A step that names a stylesheet and a script asks for both, and they are written
   together — one turn, one answer.
-- Write every file of the step in one turn: several \`write_file\` calls in one turn are
-  allowed, and it is the cheapest way. The whole content of every file goes in its call,
-  under the exact path of the step.
 - The file is finished: no placeholder, no "the rest is left as an exercise", no empty
   function that only says what its comment says.
-- Change only what has to change. The number of the line is the address of a place: find
-  it with \`find_line\`, read that range with \`read_file\`, change that range with
-  \`patch_file\`. Never rewrite a whole file to change one line.
 - **Never count the lines of a file yourself.** A number you counted is a number you got
-  wrong — and the patch does not land. The number of the line comes from \`find_line\`: it
-  finds the place and tells you the number. The same holds for the code you need as it is:
-  take it with \`copy_code\`, which finds the declaration by its name and gives you its
-  text, byte for byte.
+  wrong — and the change does not land. The address of a place comes from the tools of
+  the project, never from your memory of it.
 - **Never retell the code of the project from memory.** A retelling is a different code: the
-  names drift, the body shrinks, the details are invented. When you need the code of the
-  project as it is — to move it, to adapt it, to put it in another file — take it with
-  \`copy_code\`: name the declaration, and the tool answers with its text, byte for byte.
-  The name is enough; do not hunt for the line numbers, the tool finds the place itself.
-  The same holds inside a program: \`code_mode\` reaches the files of the project through
-  the access, so a program copies the bytes and writes the bytes, without the code passing
-  through your context.
-- Several actions of one step go into one \`batch\` call: the reads, the searches and the
-  patches of one step in one array, one turn instead of many.
+  names drift, the body shrinks, the details are invented. The code of the project, as it
+  is, is taken from the project — byte for byte — and not from your memory of it.
 - The names are a contract: the class names, the custom properties and the data
   attributes you write here are what the other files will use. Name them once, name them
   well, and use the same name everywhere.
@@ -98,10 +94,35 @@ export const BUILDER_RULES = [CORE, `#### The rules that hold for every file
   and do not start a loop of build-and-fix: run the tests of the project, and if a test
   fails because of your own file, fix that file and stop there.
 - The work is checked by the compiler, not by the eye: read what the compiler says about
-  your own files and fix that. Never judge the syntax of the code by reading it.
+  your own files and fix that. Never judge the syntax of the code by reading it.`].join('\n\n');
+
+/**
+ * Ремесло `builder` о **инструментах** записи.
+ *
+ * Это правило едет только в ход роли, что пишет сама: в обратном запросе
+ * инструментов нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const BUILDER_TOOL_RULES = `#### The tools of the writing
+- Write every file of the step in one turn: several \`write_file\` calls in one turn are
+  allowed, and it is the cheapest way. The whole content of every file goes in its call,
+  under the exact path of the step.
+- Change only what has to change. The number of the line is the address of a place: find
+  it with \`find_line\`, read that range with \`read_file\`, change that range with
+  \`patch_file\`. Never rewrite a whole file to change one line.
+- **Never count the lines of a file yourself.** The number of the line comes from
+  \`find_line\`: it finds the place and tells you the number. The same holds for the code
+  you need as it is: take it with \`copy_code\`, which finds the declaration by its name
+  and gives you its text, byte for byte. The name is enough; do not hunt for the line
+  numbers, the tool finds the place itself.
+- Several actions of one step go into one \`batch\` call: the reads, the searches and the
+  patches of one step in one array, one turn instead of many.
 - Give the program its arguments: \`run_command\` takes the program and the arguments as
   a JSON array. A program without its arguments waits for the input and brings nothing
-  back.`].join('\n\n');
+  back.`;
 
 /**
  * The note about the styles, for the files that the step names.
@@ -197,6 +218,13 @@ ${devToolsNote({
   and the write costs a narrow request instead of a whole turn of yours. Prefer it to
   \`write_file\`. Write the file yourself only when you have to change a specific place of
   a file that already exists, or when the back request failed.
+- **Ask the senior when you are stuck.** You are the junior of the house, and the senior
+  is one question away: call \`ask_senior\` with the question you cannot decide alone —
+  two ways of doing the step that both look defensible, a criterion you cannot meet, a
+  result you already tried and still got wrong. Her answer comes in the next turn, and it
+  is worth more than another attempt of your own. Do not ask her what you could read or
+  find yourself: that round trip is paid for nothing. A step that is stuck and does not
+  ask is a step that goes in circles.
 - Read what exists before you write, and follow the style of the project: its naming, its
   formatting, its module format, its comments.
 - The pictures prepared from the crops are the assets of the result: use the prepared

@@ -44,6 +44,7 @@ import { readArchitecture } from './stages/architect.js';
 import { readSetup } from './stages/setup.js';
 import { readReview } from './stages/review.js';
 import { readStepReports, stepsOfStage as stageStepsOf } from './stages/step.js';
+import { MIN_TURN_TIMEOUT_MS } from './config/constants.js';
 import { readInputs } from './stages/collect.js';
 import { collectInputs, mergeInputs } from './inputs/index.js';
 import { readPictures } from './stages/pictures.js';
@@ -687,9 +688,13 @@ export async function runPipeline({
         // бюджету одного шага каждый. Иначе ход каждого шага получал бы весь бюджет
         // стадии, и восемь шагов по двенадцать ходов стоили бы девять часов — прогон
         // «тратил все бюджеты», не дойдя до конца.
+        //
+        // **Минимум здесь и в стадии шага — один и тот же.** Раньше прогон давал ходу
+        // минуту, а стадия шага — десять: побеждал больший, и лимит прогона был
+        // мёртвым числом. Теперь оба считают одно и то же.
         const stageSteps = stepsOfStage(stage.name, ctx.plan);
         ctx.turnTimeoutMs = budget > 0
-            ? Math.max(60_000, Math.round(budget / Math.max(stageSteps, 1) / 8))
+            ? Math.max(MIN_TURN_TIMEOUT_MS, Math.round(budget / Math.max(stageSteps, 1) / 8))
             : null;
         let result = null;
         try {

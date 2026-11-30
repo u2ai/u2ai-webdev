@@ -156,6 +156,74 @@ test('a file that names a file that is not there is named', async () => {
     }
 });
 
+test('a telephone is not a file of the project', async () => {
+    // `tel:0105236869` — это телефон, а не файл, который кто-то должен был написать.
+    // Раньше такая ссылка попадала в «ссылки на файлы, которых нет» и роняла прогон.
+    const root = await tempDir();
+    try {
+        const phone = await missingReferences(
+            root,
+            '<a href="tel:0105236869">Позвонить</a>\n',
+            {},
+        );
+        assert.deepEqual(phone, []);
+
+        const sms = await missingReferences(root, '<a href="sms:+79991234567">SMS</a>', {});
+        assert.deepEqual(sms, []);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('a file that another step of the plan will write is not missing', async () => {
+    // Шаг разметки ссылается на `main.js`, и `main.js` напишет шаг кода после него.
+    // Это порядок плана, а не ошибка порядка: ошибка — ссылка на файл, которого не
+    // напишет никто.
+    const root = await tempDir();
+    try {
+        const markup = '<script type="module" src="/src/main.js"></script>';
+        // Без знания о плане — файл «пропал».
+        const alone = await missingReferences(root, markup, { own: ['index.html'] });
+        assert.deepEqual(alone, ['main.js']);
+
+        // С планом — файл будет, просто позже.
+        const planned = await missingReferences(root, markup, {
+            own: ['index.html'],
+            planned: ['src/main.js'],
+        });
+        assert.deepEqual(planned, []);
+
+        // Файл, которого не напишет никто, — по-прежнему пропавший.
+        const orphan = await missingReferences(root, markup, {
+            own: ['index.html'],
+            planned: ['src/styles.scss'],
+        });
+        assert.deepEqual(orphan, ['main.js']);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('a relative import is resolved from the folder of the file, not from the root', async () => {
+    // `src/main.js` с `import './styles.scss'` ссылается на `src/styles.scss`.
+    // Раньше проверка искала только от корня проекта, и живой файл объявлялся
+    // «ссылкой на пустоту».
+    const root = await tempDir();
+    try {
+        await mkdir(path.join(root, 'src'), { recursive: true });
+        await writeFile(path.join(root, 'src', 'styles.scss'), '$c: red;\n', 'utf8');
+
+        const found = await missingReferences(root, "import './styles.scss';", { own: ['src/main.js'] });
+        assert.deepEqual(found, []);
+
+        // А файл, которого нет нигде, — пропавший.
+        const missing = await missingReferences(root, "import './tokens.scss';", { own: ['src/main.js'] });
+        assert.deepEqual(missing, ['tokens.scss']);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
 test('a file that the disk lost comes back from the memory', async () => {
     const root = await tempDir();
     try {

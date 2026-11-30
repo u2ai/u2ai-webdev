@@ -46,9 +46,6 @@ export const maxTurns = 16;
  * @ai.hint pure
  */
 export const MARKUP_RULES = [CORE, HTML, `#### The element comes before the class
-- The platform of today comes before the habit of yesterday: look the guides up with the
-  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they
-  say.
 - A title is a heading, a list is a list, a link to a place is an anchor and an action is a
   button. A \`<div>\` with a click handler is neither.
 - The landmarks are in place: one \`<main>\`, and the \`header\`, \`nav\`, \`aside\` and \`footer\`
@@ -62,6 +59,20 @@ export const MARKUP_RULES = [CORE, HTML, `#### The element comes before the clas
   the names say what the part is (\`card__title\`, not \`blue-text\`).
 - The markup is valid: the tags are closed, the attributes are quoted, the boolean attributes
   have no value.`].join('\n\n');
+
+/**
+ * Правила ремесла разметки об **инструментах**.
+ *
+ * Этот кусок едет только в ход роли, что пишет сама: в обратном запросе инструментов
+ * нет, и упоминать их там — упоминать то, чего нет.
+ *
+ * @type {string}
+ * @exports
+ * @ai.hint pure
+ */
+export const MARKUP_TOOL_RULES = `- The platform of today comes before the habit of yesterday: look the guides up with the
+  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they
+  say.`;
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the markup.

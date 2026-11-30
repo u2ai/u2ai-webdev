@@ -31,6 +31,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 import { runRole, roleReason } from '../roles/index.js';
+import { MIN_TURN_TIMEOUT_MS } from '../config/constants.js';
 
 /** The name of the file of the advice of a step, inside the directory of the steps. */
 const ADVICE_DIR = 'advice';
@@ -219,7 +220,7 @@ async function fileStates(root, names = []) {
  * @param {{ client: object, config?: object, root?: string, task?: string, step?: object,
  *   plan?: object|null, brief?: string, inputs?: object|null, runId?: string|null,
  *   notify?: Function, env?: object, signal?: AbortSignal|null, runContext?: object|null,
- *   stage?: string }} request
+ *   stage?: string, turnTimeoutMs?: number|null }} request
  * @returns {Promise<{ text: string, data: object|null, cached: boolean, warnings: string[],
  *   turns: number, usage: object|null, model: string|null }>}
  * @exports
@@ -240,6 +241,7 @@ export async function consultAdvisor({
     signal = null,
     runContext = null,
     stage = 'write',
+    turnTimeoutMs = null,
 } = {}) {
     const warnings = [];
     const empty = { text: '', data: null, cached: false, warnings, turns: 0, usage: null, model: null };
@@ -285,8 +287,7 @@ export async function consultAdvisor({
         client,
         config,
         role: 'advisor',
-        input: blocks.join('\n\n'),
-        context: {
+        input: blocks.join('\n\n'),        context: {
             task: String(task ?? ''),
             step,
             brief,
@@ -303,6 +304,12 @@ export async function consultAdvisor({
         runContext,
         stage: 'advisor',
         signal,
+        // **Лимит хода у советника такой же, как у роли шага.** Без него его запрос
+        // уходил с молчаливым таймаутом по умолчанию — десять минут на ход, и до
+        // двадцати минут на один совет, и всё это время стадия стояла молча.
+        turnTimeoutMs: Number.isSafeInteger(turnTimeoutMs) && turnTimeoutMs > 0
+            ? turnTimeoutMs
+            : MIN_TURN_TIMEOUT_MS,
     });
 
     if (!result.data) {
