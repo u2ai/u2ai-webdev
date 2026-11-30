@@ -1007,6 +1007,39 @@ underestimates cannot starve its own write, and a model that overestimates canno
 the cap. The answer turn and the polish of what is already on the disk keep the full cap — the
 answer is not the write.
 
+### The back request — the gate writes the file
+
+The gate can do more than open. A role may name `path` and `prompt` together in `write_ready`:
+the path of one file of the step, and what that file must contain. The run then asks the model
+for the text of that file — a narrow request, of one file — and writes it on the disk itself.
+
+The file lands on the disk either way. What changes is the price of it:
+
+| | the role writes it herself | the back request |
+|---|---|---|
+| What the model writes | the text of the file, inside the arguments of a tool call | the text of the file, and nothing else |
+| What the request carries | the whole history of the role: the reads, the reports, the tools | the file, the task, the craft of the file, the standards of the purpose |
+| What comes back into the context of the role | the whole text of the file | nothing: the text goes from the model to the disk |
+
+That last row is the economy. A role that reads twenty files and then writes one of them pays
+for the twenty reads twice: once for the read, and again for the write, because the write turn
+carries the read history with it. The back request pays for the write alone — and the text of
+the file never enters the context of the role at all.
+
+So the shift is from **explicit** to **partly implicit**: the role no longer writes the file, it
+asks for the write, and the write happens on its word. The explicit `write_file` stays — its
+priority is lower now — and it is still the right tool for a change in a specific place of a
+file that already exists, or for a file that is not text at all.
+
+A back request that fails does not lie: the file is not written, and the role is told why and
+asked to write it herself. A role may make three back requests per step; a role that makes
+them without end is paying twice for one file.
+
+The back request carries the same knowledge the write turn would have carried: the craft of the
+kind of the file, and the standards of the purpose the role named. The knowledge arrives at the
+same moment — when the file is written — and it costs the same in the narrow request that it
+would have cost in the wide one.
+
 ### The writing of several files
 
 A step often owns more than one file, and a role writes them in one turn: several `write_file`
@@ -2458,6 +2491,19 @@ files. It is therefore behind the write gate like any other write, and the turn 
 earns more room — a program is text too, and the model writes it before the program writes the
 files. The factor is `limits.codeModeBudgetFactor`, the ceiling is `limits.codeModeMaxOutputTokens`,
 and the cap of the model wins over both.
+
+The model says what the program is for, and the program is written against it. Three fields
+travel with the call:
+
+| Field | What it is |
+|---|---|
+| `purpose` | What the program is for, in a few words. The run answers with the standards of that purpose, and they arrive with the program. |
+| `goal` | What the program has to achieve: the task of the step, what it must produce, and what it must not touch. |
+| `expected` | What the program must leave behind: the files, under their exact paths, and what each of them must contain. |
+
+All three ride along in a comment at the head of the program — a program is code, and prose in
+front of it would break the parse — so the program knows its own goal, and the run knows which
+files the program was supposed to produce.
 
 The sandbox is a **guardrail, not a security boundary**. It keeps a careless program from touching
 the machine, and it keeps a runaway program from taking the parent with it. It is not a jail

@@ -488,6 +488,19 @@ export function createRenderer({
                 const detail = estimate ? `оценка ${estimate} → ${budget}` : `весь потолок ${budget}`;
                 err(`${paint.dim(`${symbols.info} ворота записи: ${detail} токенов`)}`);
             }
+            else if (type === 'role.back_request') {
+                // Обратный запрос: дом спросил модель и записал файл сам. Текст файла не
+                // прошёл через контекст роли — прогон показывает, что это сэкономило.
+                flushThought();
+                if (json) { emit('role.back_request', { role: event.role ?? '', turn: event.turn ?? null, path: event.path ?? '', ok: event.ok === true, bytes: event.bytes ?? 0 }); return; }
+                const target = String(event.path ?? '').trim();
+                if (!target) return;
+                if (event.ok) {
+                    err(`${paint.dim(`${symbols.info} обратный запрос: ${target} записан (${event.bytes ?? 0} байт)`)}`);
+                } else {
+                    err(`${paint.dim(`${symbols.warn} обратный запрос: ${target} не записан — ${event.error ?? 'без причины'}`)}`);
+                }
+            }
             else if (type === 'reasoning.delta') {
                 // The thinking of the model, while it thinks: the stage is alive, and the
                 // silence of the terminal is not the hang of the run. The pieces are

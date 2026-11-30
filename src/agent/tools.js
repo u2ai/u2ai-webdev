@@ -480,7 +480,7 @@ async function entryPage(root, page = '') {
  * @returns {{ execute: (name: string, args: object) => Promise<string>, specs: object[],
  *   specsFor: Function, setWriteDirs: Function, writeDirs: Function }}
  */
-export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null }) {
+export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null, purposeGuides = null }) {
     const mcpTools = mcpToolEntries(mcp);
     const mcpSpecs = mcpTools.map((entry) => ({
         type: 'function',
@@ -1336,6 +1336,9 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     signal,
                     facilities,
                     facilityDescriptions: accessFacilityDescriptions(),
+                    // Гайды назначения: программа знает стандарты той работы, что она
+                    // делает, и стандарты едут вместе с ней, а не лежат в промпте роли.
+                    purposeGuides: typeof purposeGuides === 'function' ? purposeGuides : null,
                 });
                 return await runner(args ?? {});
             }

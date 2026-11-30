@@ -191,6 +191,12 @@ ${devToolsNote({
   write — "the dialog that pairs a device", "the card grid of the home screen". The run
   answers with the guides of that purpose, and they arrive with the write. Use it: the
   standards of the platform of today are worth more than your memory of them.
+- **Ask for the file, do not carry it.** At the write gate you may name the \`path\` of one
+  file and the \`prompt\` — what that file must contain. The run asks the model for the text
+  of the file and writes it on the disk itself: the text never passes through your context,
+  and the write costs a narrow request instead of a whole turn of yours. Prefer it to
+  \`write_file\`. Write the file yourself only when you have to change a specific place of
+  a file that already exists, or when the back request failed.
 - Read what exists before you write, and follow the style of the project: its naming, its
   formatting, its module format, its comments.
 - The pictures prepared from the crops are the assets of the result: use the prepared

@@ -59,6 +59,7 @@ import { pageFrameContractFor } from './page-frame.js';
 import { memoryNote } from './memory-note.js';
 import { PHASES, chunkText, chunksFor, kindsOf } from './chunks.js';
 import { guidesForPurpose, purposeBlock, purposeFor } from './purpose.js';
+import { backRequestAnswer, backRequestOf, runBackRequest } from './back-request.js';
 
 import * as untrusted from './untrusted.js';
 import * as scanner from './scanner.js';
@@ -322,6 +323,14 @@ const STYLER_RESEARCH_LIMIT = 3;
 const MEMORY_TOOL = 'call_ai_memory';
 const MEMORY_LIMIT = 2;
 /**
+ * Сколько обратных запросов может сделать одна роль.
+ *
+ * Обратный запрос — это отдельный запрос к модели, и роль, что делает их без
+ * конца, платит дважды за один и тот же файл. Три запроса на шаг — это щедрость,
+ * а не бегство от работы.
+ */
+const BACK_REQUEST_LIMIT = 3;
+/**
  * Сколько раз подряд роль может обращаться к одному файлу.
  *
  * Проверка — это один вызов. Три обращения к одному файлу подряд — это петля: роль рисует
@@ -397,7 +406,7 @@ export function readOnlyOperation({ schema = null, tools = [], outputMode = null
 const WRITE_READY_TOOL = Object.freeze({
     type: 'function',
     name: 'write_ready',
-    description: 'INTERNAL WRITE GATE — not delegation. Call this exact tool name after the inspection to unlock your own file-writing tools on the next turn. It writes no files and starts no other role. Then write the files named by your step with write_file — every file of the step may be written in that one turn, several write_file calls together. You may name `outputTokens`: how many output tokens the write of the step is expected to take. It sizes the budget of the write turn — the run clamps it, so an honest guess costs you nothing and a wild one buys you nothing. You may name `purpose`: what this write is for, in your own words — "a dialog that pairs a device", "a card grid of the home screen", "the transitions of the panel". The run brings the guides of that purpose with the write, so the standards of the platform of today arrive exactly when you write.',
+    description: 'INTERNAL WRITE GATE — not delegation. Call this exact tool name after the inspection to unlock your own file-writing tools on the next turn. It writes no files and starts no other role. You may name `outputTokens`: how many output tokens the write of the step is expected to take. It sizes the budget of the write turn — the run clamps it, so an honest guess costs you nothing and a wild one buys you nothing. You may name `purpose`: what this write is for, in your own words — "a dialog that pairs a device", "a card grid of the home screen", "the transitions of the panel". The run brings the guides of that purpose with the write, so the standards of the platform of today arrive exactly when you write. You may name `path` and `prompt` together: the run then asks the model for the text of that file and writes it for you, and the text never passes through your context. That is the cheapest way to write a file, and it is what you should do by default; write it yourself with `write_file` only when you have to change a specific place of a file that already exists.',
     parameters: {
         type: 'object',
         properties: {
@@ -408,6 +417,14 @@ const WRITE_READY_TOOL = Object.freeze({
             purpose: {
                 type: 'string',
                 description: 'What this write is for, in a few words: the purpose of the files, not the names of the files. For example "the dialog that pairs a device" or "the card grid of the home screen". The run answers with the guides that answer this purpose, and they arrive with the write.',
+            },
+            path: {
+                type: 'string',
+                description: 'The path of one file of the step, relative to the project. Name it together with `prompt`, and the run writes that file for you.',
+            },
+            prompt: {
+                type: 'string',
+                description: 'What the file must contain, in your own words: the task of this one file, the rules it must follow and what it has to do. Name it together with `path`. The run asks the model for the text of the file and writes it on the disk under that path — the text never passes through your context, and the write costs a narrow request instead of a whole turn of yours.',
             },
         },
         required: [],
@@ -933,6 +950,9 @@ export async function runRole({
         scope: context?.scope ?? null,
         signal,
         askUser: inputChannel?.askUser ? (question) => inputChannel.askUser(question) : null,
+        // Гайды назначения для программы Code Mode: она знает стандарты той работы,
+        // что делает, и они едут вместе с ней.
+        purposeGuides: (purpose) => guidesForPurpose(purpose),
     });
     // A delegated role never hands work over again: the hand-over is one level deep.
     const roleToolNames = inputChannel?.interactive && config?.tools?.ask_user !== false
@@ -973,6 +993,7 @@ export async function runRole({
     }
     if (hasActionTools) {
         instructions += '\n\nBefore writing files or using any action-capable tool, call `write_ready` first. Until then, only the read tools are available. After `write_ready`, the next turn has the writing tools and the output budget: write every file of the step there — several `write_file` calls in one turn are allowed and are the cheapest way. In `write_ready` you may name `outputTokens`: your estimate of how many output tokens the write of the step will take. It sizes the budget of the write turn — the run clamps it between the half of the budget and the whole budget, so an honest guess costs you nothing. If you do not know the size, leave the field out: the write turn then gets the whole budget.';
+        instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of the file and writes it on the disk itself: the text of the file never passes through your context, and the write costs one narrow request instead of a whole turn of yours. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists, or when the back request failed.';
     }
     // The instructions come in parts, and every part has its own moment. The rules of
     // reading belong to the beginning of the work; the craft of the files of the step
@@ -1063,6 +1084,9 @@ export async function runRole({
     // Назначение работы: то, что модель сказала у ворот записи. По нему приходят
     // гайды — в ход самой записи.
     let writePurpose = '';
+    // Обратный запрос: файл, который роль попросила написать, и что она сказала о нём.
+    // Пустой `prompt` — обратного запроса не было, и ворота открылись как обычно.
+    let backRequests = 0;
     let writeCraftSent = false;
     let doneSent = false;
     let refusalRecovered = false;
@@ -1079,6 +1103,9 @@ export async function runRole({
     // Пропуск оператора, который пришёл во время хода: ход обрывается, и роль
     // останавливается как пропущенная, а не как упавшая.
     let skipRequested = false;
+    // Сигнал текущего хода: им обрывается и обратный запрос, что идёт внутри хода.
+    // Пока хода нет — сигнал стадии, и он тоже рвёт обратный запрос.
+    let turnSignal = () => signal ?? null;
     const wantedFiles = Array.isArray(context?.step?.files)
         ? context.step.files.map((item) => String(item ?? '').trim()).filter(Boolean)
         : [];
@@ -1207,6 +1234,8 @@ export async function runRole({
         // тогда, когда хост молчит. Без этого запрос ждёт своего ответа, а оператор
         // смотрит на прогон, который «не слышит» команду.
         const turn = new AbortController();
+        // Обратный запрос, что идёт внутри этого хода, обрывается вместе с ним.
+        turnSignal = () => turn.signal;
         const stopTurn = () => { try { turn.abort(); } catch { /* the turn is already over */ } };
         const offSkip = inputChannel?.onSkip?.(() => {
             skipRequested = true;
@@ -1556,12 +1585,71 @@ export async function runRole({
                 const said = String(call.arguments?.purpose ?? '').trim();
                 writePurpose = said || purposeFor('', wantedFiles);
                 const guides = guidesForPurpose(writePurpose);
-                const block = purposeBlock({ purpose: writePurpose, guides });
-                if (block) items.push({ role: 'user', content: [textPart(block)] });
+                // **Обратный запрос.** Роль может назвать файл и то, что в нём должно
+                // быть, — и тогда запись делает дом: узкий запрос модели, ответ кладётся
+                // на диск, и текст файла не проходит через контекст роли. Ворота при
+                // этом работают как раньше, но запись уже сделана.
+                const back = backRequestOf(call.arguments);
+                let backDone = null;
+                if (back.wanted && backRequests < BACK_REQUEST_LIMIT) {
+                    backRequests += 1;
+                    backDone = await runBackRequest({
+                        client,
+                        config,
+                        model: currentModel,
+                        effort: currentEffort,
+                        role: key,
+                        step: context?.step ?? null,
+                        path: back.path,
+                        prompt: back.prompt,
+                        purpose: writePurpose,
+                        estimate: writeEstimate,
+                        budget: writeBudget,
+                        root,
+                        signal: turnSignal(),
+                        notify: null,
+                        write: async (rel, content) => await tools.execute('write_file', {
+                            path: rel,
+                            content,
+                        }),
+                    });
+                    // Файл на диске — значит, работа роли по этому файлу сделана. Диск —
+                    // истина: тот же файл в ответе роли не перезапишет его.
+                    if (backDone.ok) {
+                        writes.push({
+                            name: 'write_file',
+                            arguments: { path: backDone.path, content: backDone.content },
+                        });
+                    }
+                    notify({
+                        type: 'role.back_request',
+                        role: key,
+                        turn: turns,
+                        path: backDone.path,
+                        ok: backDone.ok,
+                        bytes: backDone.bytes,
+                        error: backDone.error ?? null,
+                    });
+                }
+                if (backDone) {
+                    // Гайды уехали в узкий запрос — в контекст роли они не возвращаются.
+                    items.push({ role: 'user', content: [textPart(`## The purpose of this write\n${writePurpose}`)] });
+                } else {
+                    const block = purposeBlock({ purpose: writePurpose, guides });
+                    if (block) items.push({ role: 'user', content: [textPart(block)] });
+                }
                 output = writeEstimate === null
                     ? 'Write-ready. The next turn has the full output budget and the remaining tools: write every file of the step there, several calls in one turn.'
                     : `Write-ready. The next turn has the output budget of ${writeBudget} tokens for the write, and the remaining tools: write every file of the step there, several calls in one turn.`;
                 if (writePurpose) output += ` The purpose of the write is «${writePurpose}».`;
+                if (backDone) {
+                    output += ' ' + backRequestAnswer(backDone);
+                    if (backDone.ok) {
+                        output += ' Answer with the report of the step now: the file is on the disk.';
+                    }
+                } else if (back.wanted) {
+                    output += ` The back request was not made: ${BACK_REQUEST_LIMIT} requests per role are the limit. Write the file yourself with \`write_file\`.`;
+                }
                 notify({
                     type: 'role.write_ready',
                     role: key,

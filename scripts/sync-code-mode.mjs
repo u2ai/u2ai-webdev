@@ -44,6 +44,8 @@ const COPIES = [
         target: 'src/shared/house',
         entryName: 'ai-serve-code-mode-worker.js',
         ramdiskImport: '../../access/ramdisk.js',
+        // **Путь к модулю песка у сервера свой.** Он держит общие модули дома в
+        // `src/shared/house/`, и его копия агента ссылается именно туда.
         agentImport: '../shared/house/code-mode.js',
         depth: ['..', '..', '..'],
     },
@@ -70,6 +72,14 @@ const COPIES = [
         ramdiskImport: '../access/ramdisk.js',
         agentImport: '../shared/code-mode.js',
         depth: ['..', '..'],
+        // **Бюджет хода с программой у декомпозера свой.** Формула дома (плавная
+        // кривая к потолку) даёт декомпозеру вчетверо больше, чем нужно: у него
+        // программа короткая, а потолок — общий. Своя формула — линейная, и ход
+        // получает ровно в два раза больше потолка, не больше.
+        budgetFormula: [
+            "const room = Math.round(Math.pow((Math.min(Math.floor(cap * mult), ceiling)) / ceiling, 1 / 1.5) * ceiling);",
+            "const room = Math.min(Math.floor(cap * mult), ceiling);",
+        ],
     },
 ];
 
@@ -130,16 +140,30 @@ function differences(copy, name) {
 
 /**
  * The differences of the agent module: the path of the module of the sandbox.
+ *
+ * У пакета может быть и своя разница — своя формула бюджета хода с программой.
  * @param {object} copy the description of the copy
  * @returns {Array<[string, string]>}
  */
 function agentDifferences(copy) {
-    return [
+    // Путь к модулю песка в копии пакета: свой у сервера, общий у остальных.
+    const houseImport = "import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '../shared/code-mode.js';";
+    const ownImport = `import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '${copy.agentImport}';`;
+    const list = [
         [
-            "import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '../shared/code-mode.js';",
-            `import { CODE_MODE_LIMITS, runCodeModeWorker, createCodeModeSpec } from '${copy.agentImport}';`,
+            houseImport,
+            ownImport,
         ],
     ];
+    if (Array.isArray(copy.budgetFormula)) {
+        // Разница в обе стороны: формула дома может ещё стоять в копии, а может уже
+        // быть заменена — и тогда её надо найти, чтобы поставить формулу пакета.
+        list.push([
+            "const room = Math.round(Math.pow((Math.min(Math.floor(cap * mult), ceiling)) / ceiling, 1 / 1.5) * ceiling);",
+            copy.budgetFormula[1],
+        ]);
+    }
+    return list;
 }
 
 let changed = 0;
@@ -166,16 +190,26 @@ for (const copy of COPIES) {
     const agentSource = path.join(house, 'src', 'agent', AGENT_MODULE);
     const agentTarget = path.join(root, '..', copy.package, 'src', 'agent', AGENT_MODULE);
     let agentText = await readFile(agentSource, 'utf8');
+    const currentAgent = await readFile(agentTarget, 'utf8').catch(() => null);
+    // Разница пакета применяется к **исходнику**: он несёт форму дома, а копия
+    // пакета — форму пакета. Разница, что уже стоит в копии, повторно не применяется:
+    // иначе получилось бы «дом → пакет → дом», и копия мерцала бы между прогонами.
     for (const [from, to] of agentDifferences(copy)) {
+        // Разница применяется к исходнику: он несёт форму дома, а копия пакета — форму
+        // пакета. Если нужная форма уже стоит в копии, исходник приводится к ней же:
+        // иначе вышло бы «дом → пакет → дом», и копия мерцала бы между прогонами.
+        const alreadyThere = currentAgent !== null && String(currentAgent).includes(to);
+        if (alreadyThere) {
+            if (agentText.includes(from)) agentText = agentText.replace(from, to);
+            continue;
+        }
         if (!agentText.includes(from)) {
             console.error(`the copy of the agent module for ${copy.package} is out of date:`);
             console.error(`  ${from}`);
             process.exit(1);
         }
         agentText = agentText.replace(from, to);
-    }
-    const currentAgent = await readFile(agentTarget, 'utf8').catch(() => null);
-    if (currentAgent !== agentText) {
+    }    if (currentAgent !== agentText) {
         await writeFile(agentTarget, agentText, 'utf8');
         console.log(`updated ${copy.package}/src/agent/${AGENT_MODULE}`);
         changed += 1;

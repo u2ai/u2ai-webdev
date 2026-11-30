@@ -124,6 +124,49 @@ test('a program that fails says so, and the model may try again', async () => {
     assert.match(empty, /empty/);
 });
 
+test('the program knows its purpose, its goal and what it must leave behind', async () => {
+    // Программа — это код, и текст перед ним сломал бы разбор. Назначение, цель и
+    // ожидаемый результат едут с программой **в комментарии**: программа их видит,
+    // а код остаётся кодом.
+    let built = null;
+    const runner = createCodeModeRunner({
+        execute: async () => 'ok',
+        specs: [{ name: 'read_file', description: 'reads a file', parameters: {} }],
+        purposeGuides: async (purpose) => `The standards of «${purpose}».`,
+        onSpec: (spec) => { built = spec; },
+    });
+    const answer = await runner({
+        code: 'return { done: true };',
+        purpose: 'the dialog that pairs a device',
+        goal: 'make the dialog open and close',
+        expected: 'the file src/dialog.js',
+    });
+
+    // Программа исполнилась: текст перед кодом не сломал разбор.
+    assert.match(answer, /The program ran/);
+    assert.match(answer, /Its purpose: the dialog that pairs a device/);
+
+    // Назначение, цель и ожидаемый результат едут с программой.
+    assert.match(built.code, /The purpose of this program: the dialog that pairs a device/);
+    assert.match(built.code, /The goal of the program: make the dialog open and close/);
+    assert.match(built.code, /What the program must leave behind: the file src\/dialog\.js/);
+    // Гайды назначения — тоже с программой.
+    assert.match(built.code, /The standards of this purpose/);
+    assert.match(built.code, /The standards of «the dialog that pairs a device»/);
+});
+
+test('the program of Code Mode knows its purpose, and the standards of it', async () => {
+    // Без гайдов и без цели программа едет как ехала: только код.
+    let built = null;
+    const runner = createCodeModeRunner({
+        execute: async () => 'ok',
+        specs: [{ name: 'read_file', description: 'reads a file', parameters: {} }],
+        onSpec: (spec) => { built = spec; },
+    });
+    await runner({ code: 'return { done: true };' });
+    assert.equal(built.code, 'return { done: true };');
+});
+
 test('the budget of a turn with a program is bigger than the budget of a read', () => {
     // The turn of the inspection keeps the reduced budget.
     assert.equal(codeModeBudgetFor(1000, false), 125);
