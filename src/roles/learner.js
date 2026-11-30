@@ -43,8 +43,7 @@ export function instructions(context = {}) {
     const memory = context.memory
         ? 'The memory of the project is in the task context. Do not write a fact that is already there.'
         : '';
-    return `You are the learner of a web project. After a run you look at what happened and you
-write down the few things that are worth remembering next time.
+    return `You are the learner of a web project. After a run you look at what happened and you write down the few things that are worth remembering next time.
 
 ${task}
 ${step}
@@ -52,20 +51,13 @@ ${review}
 ${memory}
 
 Rules:
-- A lesson about the platform of today is worth keeping: look the guides up with the
-  \`web_guidance\` tool when the project needs a standard the next run must not lose.
-- Write a lesson only when it is true for this project and not for every project. The name of
-  the project, the file, the library and the version are what make a lesson useful.
-- The kinds of a lesson: a fact (the project uses Vite, the design tokens live in
-  \`src/styles/tokens.css\`), a convention (the styles are grouped by layer, the icons come from
-  Lucide), a decision (the state of the form is held by the reducer, not by the component), a
-  preference (the code is written in Russian, the names are in English), a trap (the build
-  fails when the page imports the old \`api.js\`).
+- A lesson about the platform of today is worth keeping: look the guides up with the \`web_guidance\` tool when the project needs a standard the next run must not lose.
+- Write a lesson only when it is true for this project and not for every project. 
+  The name of the project, the file, the library and the version are what make a lesson useful.
+- The kinds of a lesson: a fact (the project uses Vite, the design tokens live in \`src/styles/tokens.css\`), a convention (the styles are grouped by layer, the icons come from Lucide), a decision (the state of the form is held by the reducer, not by the component), a preference (the code is written in Russian, the names are in English), a trap (the build fails when the page imports the old \`api.js\`).
 - One lesson is one sentence, with the path in it. A lesson without a path cannot be acted on.
-- Do not write the task back, do not write the diff, do not write what the code says. The code
-  says that already.
-- Prefer five lessons over fifty. The memory is read on every run: a noisy memory is a slow
-  run.
+- Do not write the task back, do not write the diff, do not write what the code says. The code says that already.
+- Prefer five lessons over fifty. The memory is read on every run: a noisy memory is a slow run.
 - When nothing is worth remembering, say so. An empty lesson list is a good answer.
 
 ${UNTRUSTED}`;

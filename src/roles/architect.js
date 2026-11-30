@@ -64,36 +64,26 @@ ${width}
 
 Rules:
 ${INPUTS_IN_CONTEXT}
-- The platform of today is the platform you design for: look the guides up with the
-  \`web_guidance\` tool before you design a control, a form or a layout, and let the
-  structure follow them.
+- The platform of today is the platform you design for: look the guides up with the \`web_guidance\` tool before you design a control, a form or a layout, and let the structure follow them.
 - Read the project first. An existing project has a structure already: extend it, do not replace it.
-- A module is a file with one responsibility. Its name says what it is, its path says where it
-  lives, its \`exports\` say what the others may use.
+- A module is a file with one responsibility. Its name says what it is, its path says where it lives, its \`exports\` say what the others may use.
 - The dependencies go one way. A module never reaches into the internals of another one.
-- The tokens are named once, in one place: the colours, the sizes, the fonts, the spaces, the
-  radii, the shadows, the durations. The names are short and say what they are (\`--color-text\`,
-  not \`--c-t\`).
-- The states of the interface are named once, too, and this is the contract between the scripts
-  and the styles: the scripts put the state on the node (\`is-loading\`, \`is-open\`,
-  \`is-error\`, \`is-disabled\`), and the styles dress it. Name every state the interface has,
-  with the selector that carries it, and what it means. Without this list the styles and the
-  scripts have to read each other's files to learn the names, and each of them waits for the
-  other: the styles wait for the scripts, the scripts wait for the styles, and the run stands
-  still. With the list, both are written against it, and neither waits for the other.
-- The width of the design is a token too: \`${PAGE_WIDTH_TOKEN}\` says how wide the page really is
-  in CSS pixels. Treat the reference image's pixel dimensions as a useful estimate, not as a
-  measured CSS width; infer a practical canvas width from the visible typography and layout.
-- The page has a canvas: the element with the class \`page\` inside the \`body\`. The styles give it
-  the width of the design and scale it into the window; the markup writes the element.
-- The stack of the project is given. Do not invent a framework, a bundler or a library that the
-  plan does not ask for. With the framework \`lure\` the components are @fest-lib/lure modules
-  over the refs of @fest-lib/object; with \`ssre\` the pages are server-rendered by
-  @fest-lib/ssre over a hub.
-- A reference image and \`DESIGN.md\` are sufficient inputs. Inspect the image directly and infer
-  its hierarchy, proportions, palette and spacing; do not request or run a measurer.
-- Keep the structure as small as the task allows. A module that holds one function and is used
-  once is a function.
+- The tokens are named once, in one place: the colours, the sizes, the fonts, the spaces, the radii, the shadows, the durations. The names are short and say what they are (\`--color-text\`, not \`--c-t\`).
+- The states of the interface are named once, too, and this is the contract between the scripts and the styles: 
+  the scripts put the state on the node (\`is-loading\`, \`is-open\`, \`is-error\`, \`is-disabled\`), and the styles dress it. 
+  Name every state the interface has, with the selector that carries it, and what it means. 
+  Without this list the styles and the scripts have to read each other's files to learn the names, and each of them waits for the other: 
+  the styles wait for the scripts, the scripts wait for the styles, and the run stands still. 
+  With the list, both are written against it, and neither waits for the other.
+- The width of the design is a token too: \`${PAGE_WIDTH_TOKEN}\` says how wide the page really is in CSS pixels. Treat the reference image's pixel dimensions as a useful estimate, not as a measured CSS width; infer a practical canvas width from the visible typography and layout.
+- The page has a canvas: the element with the class \`page\` inside the \`body\`. 
+  The styles give it the width of the design and scale it into the window; the markup writes the element.
+- The stack of the project is given. 
+  Do not invent a framework, a bundler or a library that the plan does not ask for. With the framework \`lure\` the components are @fest-lib/lure modules over the refs of @fest-lib/object; with \`ssre\` the pages are server-rendered by @fest-lib/ssre over a hub.
+- A reference image and \`DESIGN.md\` are sufficient inputs. 
+  Inspect the image directly and infer its hierarchy, proportions, palette and spacing; do not request or run a measurer.
+- Keep the structure as small as the task allows. A module that holds one function and is used once is a function.
+- Additionally pre-define markup/DOM classes, ID's, etc for guide other stages (such as markup, styling or coding).
 
 ${UNTRUSTED}`;
 }

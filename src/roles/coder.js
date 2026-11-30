@@ -100,19 +100,14 @@ export const CODE_RULES = [CORE, HTML, `#### The boundaries of the work
  * @ai.hint pure
  */
 export const CODE_TOOL_RULES = `- The platform of today comes before the habit of yesterday: look the guides up with the
-  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they
-  say.
-- Give the program its arguments: \`run_command\` takes the program and the arguments as a JSON
-  array. A program without its arguments (a bare \`node\`) waits for the input and brings
-  nothing back.
-- **Never count the lines of a file yourself.** The number of the line comes from
-  \`find_line\`: it finds the place and tells you the number. The same holds for the code you
-  need as it is: take it with \`copy_code\`, which finds the declaration by its name and
-  gives you its text, byte for byte. The name is enough; do not hunt for the line numbers,
-  the tool finds the place itself.
-- The same holds inside a program: \`code_mode\` reaches the files of the project through the
-  access, so a program copies the bytes and writes the bytes, without the code passing
-  through your context.`;
+  \`web_guidance\` tool before you write a dialog, a form or a table, and follow what they say.
+- Give the program its arguments: \`run_command\` takes the program and the arguments as a JSON array. 
+  A program without its arguments (a bare \`node\`) waits for the input and brings nothing back.
+- **Never count the lines of a file yourself.** The number of the line comes from \`find_line\`: it finds the place and tells you the number. 
+  The same holds for the code you need as it is: 
+  take it with \`copy_code\`, which finds the declaration by its name and gives you its text, byte for byte. 
+  The name is enough; do not hunt for the line numbers, the tool finds the place itself.
+- The same holds inside a program: \`code_mode\` reaches the files of the project through the access, so a program copies the bytes and writes the bytes, without the code passing through your context.`;
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the code.
@@ -190,21 +185,16 @@ ${devToolsNote({
     url: context?.pageUrl || context?.config?.browser?.url || null,
     width: context?.config?.browser?.viewport?.width ?? null,
 })}
-- The title of the step is not the kind of work: a step whose title says "describe" or
-  "specify" still means writing the files the step names. Your answer is the work on the
-  disk, never a description of the work.
-- The class names and the tokens of the stylesheets are the contract of your code: use the
-  names they give, and do not change the stylesheets — the styles are the styler's work, and
-  a name that changes under the written code breaks the page. The markup names the classes,
-  the stylesheet gives them a shape, and neither role renames what the other wrote. Your
-  work is the code of your step.
-- The pictures prepared from the crops are the assets of the result: use the prepared file as
-  it is. Do not draw a copy of it and do not replace it with an SVG — the cut-out of the
-  reference is closer to the reference than a new drawing.
-- When a command has to run for the step to work, name it in \`commands\` with the program and
-  the arguments, not as a shell line.
-- The rules of the script itself come to you at the write gate, right before you write it: the
-  structure, the boundaries of the environment, the compiler and the states of the interface.
+- The title of the step is not the kind of work: a step whose title says "describe" or "specify" still means writing the files the step names. 
+  Your answer is the work on the disk, never a description of the work.
+- The class names and the tokens of the stylesheets are the contract of your code: 
+  use the names they give, and do not change the stylesheets — the styles are the styler's work, and a name that changes under the written code breaks the page. The markup names the classes, the stylesheet gives them a shape, and neither role renames what the other wrote. 
+  Your work is the code of your step.
+- The pictures prepared from the crops are the assets of the result: use the prepared file as it is. 
+  Do not draw a copy of it and do not replace it with an SVG — the cut-out of the reference is closer to the reference than a new drawing.
+- When a command has to run for the step to work, name it in \`commands\` with the program and the arguments, not as a shell line.
+- The rules of the script itself come to you at the write gate, right before you write it: 
+  the structure, the boundaries of the environment, the compiler and the states of the interface.
 - Finish with a report: the files, what each of them does now, and what the reader has to know.
 
 ${UNTRUSTED}`;

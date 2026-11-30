@@ -110,9 +110,10 @@ export function coderStyleNote(styles = {}) {
         return `The styles of the project: the stylesheet is \`${source}\` (${language}), and the **script of the project imports it**${how}. `
             + 'That import is the only way to the styles: the bundler of the project compiles the '
             + 'stylesheet where something imports it, and a `<link rel="stylesheet">` in the head '
-            + 'would not be compiled at all — the build would pass, and the page would have no '
-            + 'styles. The markup of the project has no stylesheet link, and it must not have one. '
-            + `Do not import \`${link}\`: that name is the artifact of a build without the bundler.`;
+            + 'would not be compiled at all — the build would pass, and the page would have no styles. '
+            + 'The markup of the project has no stylesheet link, and it must not have one. '
+            + `Do not import \`${link}\`: that name is the artifact of a build without the bundler.`
+            + `Read also \`index.html\` (classes, ID, etc.) and view reference images, and don't forget about that.`;
     }
     if (styles?.wiring === WIRINGS.BUNDLED) {
         const how = specifier && script
@@ -136,7 +137,12 @@ export function stylerStyleNote(styles = {}) {
     const artifact = link && link !== source
         ? ` The compiled css of it, \`${link}\`, is the artifact of the build: nobody writes it by hand.`
         : '';
-    return `The stylesheet of the project: \`${source}\` (${language}). That is the only stylesheet, and that is its exact name: write that file, and never name another one.${artifact}`;
+    return `
+    The stylesheet of the project: \`${source}\` (${language}). 
+    That is the only stylesheet, and that is its exact name: write that file, and never name another one.
+    Read also \`index.html\` (classes, ID, etc.) and view reference images (if have), and don't forget about that.
+    Additionally look for (about) pre-defined classes, ID, etc.; 
+    ${artifact}`;
 }
 
 /**

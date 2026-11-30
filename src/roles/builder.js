@@ -74,27 +74,24 @@ export const maxTurns = 24;
  */
 export const BUILDER_RULES = [CORE, `#### The rules that hold for every file
 - The files of the step are yours to write: the markup, the styles and the scripts alike.
-  A step that names a stylesheet and a script asks for both, and they are written
-  together — one turn, one answer.
-- The file is finished: no placeholder, no "the rest is left as an exercise", no empty
-  function that only says what its comment says.
-- **Never count the lines of a file yourself.** A number you counted is a number you got
-  wrong — and the change does not land. The address of a place comes from the tools of
-  the project, never from your memory of it.
-- **Never retell the code of the project from memory.** A retelling is a different code: the
-  names drift, the body shrinks, the details are invented. The code of the project, as it
-  is, is taken from the project — byte for byte — and not from your memory of it.
-- The names are a contract: the class names, the custom properties and the data
-  attributes you write here are what the other files will use. Name them once, name them
-  well, and use the same name everywhere.
-- The environment is the work of another stage: do not install the dependencies, do not
-  change \`package.json\` or the lock file. If a dependency is missing, say so in the report
-  and go on.
-- The production build is the work of the stage \`build\`, which runs after. Do not run it
-  and do not start a loop of build-and-fix: run the tests of the project, and if a test
-  fails because of your own file, fix that file and stop there.
-- The work is checked by the compiler, not by the eye: read what the compiler says about
-  your own files and fix that. Never judge the syntax of the code by reading it.`].join('\n\n');
+  A step that names a stylesheet and a script asks for both, and they are written together — one turn, one answer.
+- The file is finished: no placeholder, no "the rest is left as an exercise", no empty function that only says what its comment says.
+- **Never count the lines of a file yourself.** A number you counted is a number you got wrong — and the change does not land. 
+  The address of a place comes from the tools of the project, never from your memory of it.
+- **Never retell the code of the project from memory.** A retelling is a different code: 
+  the names drift, the body shrinks, the details are invented. 
+  The code of the project, as it is, is taken from the project — byte for byte — and not from your memory of it.
+- The names are a contract: 
+  the class names, the custom properties and the data attributes you write here are what the other files will use. 
+  Name them once, name them well, and use the same name everywhere.
+- The environment is the work of another stage: 
+  do not install the dependencies, do not change \`package.json\` or the lock file. 
+  If a dependency is missing, say so in the report and go on.
+- The production build is the work of the stage \`build\`, which runs after. 
+  Do not run it and do not start a loop of build-and-fix: 
+  run the tests of the project, and if a test fails because of your own file, fix that file and stop there.
+- The work is checked by the compiler, not by the eye: read what the compiler says about your own files and fix that. 
+  Never judge the syntax of the code by reading it.`].join('\n\n');
 
 /**
  * Ремесло `builder` о **инструментах** записи.
