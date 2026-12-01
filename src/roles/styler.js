@@ -48,7 +48,8 @@ export const maxTurns = 16;
  * @exports
  * @ai.hint pure
  */ 
-export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
+export const STYLE_RULES = [CORE, CSS, `
+#### The tokens, the page and the states
 - Every new custom property token gets an \`@property\` at the top of the file, before the
   \`:root\` rules: its type, its initial value and its inheritance are declared there.
 - **The tokens of the project are named in \`DESIGN.md\`, and their names are the contract.**
@@ -121,10 +122,11 @@ export const STYLE_RULES = [CORE, CSS, `#### The tokens, the page and the states
  * @exports
  * @ai.hint pure
  */
-export const STYLE_TOOL_RULES = `- Look the guides up with the \`web_guidance\` tool before you write the rules of a layout, an
-  animation or a scroll: the platform of today already holds the answer.
-- Look for a file with \`list_files\` before you write a \`@use\` of it: a file that is not there
-  is a file nobody wrote.`;
+export const STYLE_TOOL_RULES = `
+- Before writing styles, look for \`index.html\` (DOM, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
+- Learn about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists.
+- Look the guides up with the \`web_guidance\` tool before you write the rules of a layout, an animation or a scroll: the platform of today already holds the answer.
+- Look for a file with \`list_files\` before you write a \`@use\` of it: a file that is not there is a file nobody wrote.`;
 
 /**
  * The instructions of the role: the spine of the work, not the craft of the styles.
@@ -209,6 +211,8 @@ ${devToolsNote({
     url: context?.pageUrl || context?.config?.browser?.url || null,
     width: context?.config?.browser?.viewport?.width ?? null,
 })}
+ - Before begin/intent to writing styles, look for \`index.html\` (DOM, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
+ - Look/view/read about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists.
  - The machine compares the page with the reference: the numbers of the difference and the picture of the difference come with the request.
    The red places of that picture are the places where the page does not match the reference — those are the places to fix first.
    The picture of the page and the picture of the reference are brought to the same size before the comparison, so the difference is a difference of the page and not of the sizes.
