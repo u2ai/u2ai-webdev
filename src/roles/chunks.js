@@ -128,6 +128,8 @@ export const READ_CHUNK = `## How to read the project
   have to be read as a thousand lines.
 - The number of the line is the address of a place. Find it with \`find_line\` (the text of the
   place, or a regular expression with \`regex: true\`), and read that range alone.
+- **Read from the first line.** A file read from the middle is a file whose beginning you
+  have never seen, and the beginning is where the names live.
 - The run remembers what it has read: the moment of the read of a file is in the context, with
   the range of the lines. Do not read the same range twice; read the next range instead.
 - A path you have not seen on the disk does not exist: find it with \`list_files\` or

@@ -37,6 +37,10 @@ const NAMES_RULE = `## The names are not yours to change
 - The classes of the markup need **a rule each**, and they need it under **their own name**.
   A rule for \`hero__board\` styles \`.hero__board\`; a rule for \`hero-board\` styles nothing
   that the page carries.
+- **The list of the names is given to you.** You do not need to open the markup to learn the
+  names — they are in this request, and they are the whole truth about them. If you do open
+  it, read it **from the first line**: a file read from the middle is a file whose beginning
+  you have never seen.
 - If you think a name is wrong, say so in the report and write the rule under the name as it
   is. Do not "fix" it on your own.`;
 

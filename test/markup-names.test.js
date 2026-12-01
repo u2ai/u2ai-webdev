@@ -27,6 +27,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { markupClasses, markupIds, markupNames, markupNamesOf, styleClasses, styleIds, anchorIds } from '../src/agent/markup-styles.js';
 import { namesBlockText, markupNamesBlock, orphanNamesBlock } from '../src/stages/markup-names.js';
 import { namesRule } from '../src/stages/names-rule.js';
+import { chunkText, chunksFor, PHASES } from '../src/roles/chunks.js';
 import { markupNamesOfStep, styleGapOfStep, runStepStage } from '../src/stages/step.js';
 
 test('the ids of the markup are read apart from the classes', () => {
@@ -227,6 +228,19 @@ test('the rule of the names says that two underscores are not a hyphen', () => {
     assert.match(rule, /hero__board/);
     assert.match(rule, /hero-board/);
     assert.match(rule, /--/);
+});
+
+test('the rule of the names says that the list is given and the file need not be opened', () => {
+    // В прогоне `P8RE` роль полезла читать `index.html` с 140-й строки — хотя список имён
+    // был в запросе. Имя она всё равно переименовала, а файл прочитала не с начала.
+    const rule = namesRule();
+    assert.match(rule, /The list of the names is given to you/);
+    assert.match(rule, /from the first line/);
+});
+
+test('the rule of reading says to read a file from the first line', () => {
+    const read = chunkText(chunksFor({ role: 'builder', phase: PHASES.READ, files: ['src/styles.scss'] }));
+    assert.match(read, /Read from the first line/);
 });
 
 test('there is no rule of the names when there are no names', () => {
