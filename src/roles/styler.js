@@ -214,8 +214,8 @@ ${devToolsNote({
    The picture of the page and the picture of the reference are brought to the same size before the comparison, so the difference is a difference of the page and not of the sizes.
    To compare again, call the tool \`compare_images\` with the reference and the picture of the page.
  - Look the guides up with the \`web_guidance\` tool before you write the rules of a layout, an animation or a scroll: the platform of today already holds the answer.
- - Read also \`index.html\` (classes, ID, etc.) and view reference images (if have), and don't forget about that. 
-   Additionally look for (about) pre-defined classes, ID, etc..
+ - The names of the classes and the IDs of the markup are in the request of the step:
+   answer to them, and do not invent a second naming for the same part.
  - The title of the step is not the kind of work:
    a step whose title says "describe" or "specify" still means writing the styles of the files the step names.
    Your answer is the styles on the disk, never a description of them.

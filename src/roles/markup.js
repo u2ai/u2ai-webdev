@@ -139,6 +139,7 @@ ${subagentNote(SUBAGENT_NAMES)}
   other roles write or place them after you, and the context names them, so link them as they are named there.
 - The rules of the document itself come to you at the write gate, right before you write it: the semantics, the accessibility, the names and the validity of the markup.
 - If have/has, use pre-defined classes, IDs for elements, when or where possible, and make shared and known for next styling and coding stages.
+  The names of the parts of the page are named by the architect in the brief of the project: use exactly those names, and keep the naming of the project.
 
 ${vectorOnly ? '' : pageFrameRules()}
 

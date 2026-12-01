@@ -412,7 +412,7 @@ the run ends with the verdict of the review instead of a timeout. The budget of 
 the work of the stage too — the calls that are in flight are cancelled, so nothing is written
 after the failure and no tokens are spent on a stage that is already dead.
 
-The markup and the styles have to speak the same language, and the review checks it. A class
+The markup and the styles have to speak the same language, and the run checks it. A class
 that the markup uses and that no rule describes is an element without a shape; a class that
 the styles describe and that the markup does not use is a rule that nobody gets. The check
 reads the names of both sides: the classes of the markup and the classes of the selectors of
@@ -422,8 +422,23 @@ styler is asked to write the rule. A class that the styles describe and that dis
 the markup while the repair was running is a renamed class: the repair rewrote the markup and
 changed the names on the way, so the markup is asked to bring the old names back — the styles
 are not rewritten to fit the new names. The names of the classes are a contract, and the
-request of the repair says so to every role. `"checkStyles": false` turns the check off, and
-the stage `styling` warns about the same mismatch while the styles are still being written.
+request of the repair says so to every role. `"checkStyles": false` turns the check off.
+
+The names of the markup are a contract, and the role that writes the styles gets the list of
+them — not a hint to go and read the file. The list comes from the markup on the disk, and
+the gap between the markup and the styles rides in the request of the role **before** it
+writes: the classes that no rule describes, and the rules that no markup carries. A role that
+knows the names does not invent its own, and a role that knows the gap answers it with the
+names the markup already uses. The IDs are known too, and an ID that stands on the target of
+a link (`id="about"`) is not a defect: an anchor needs no rule, while an ID that carries a
+part of the page does.
+
+The architect names the parts of the page. The architecture carries the list of the classes
+and the IDs with a word about what each one is, and the brief of the architect hands it to
+the roles of the writing, the styles and the code: the markup writes those names, the styles
+describe them, and the scripts put the states on them. Without the list every stage learns
+the names from the files of the other stages and chooses its own — the styles answer to a
+class the markup does not have, and the page stays without a shape.
 
 The audit sees the project as it is. The auditor gets the fresh listing of the files of the
 project, the report of the build of the stage and the design of the task as the text it is —
@@ -2252,8 +2267,9 @@ says that the stage ran, but the answer of the role may have been lost, and a st
 files are gone is done again. A file that was changed after the report of the step belongs to
 a later stage, and the run does not undo it.
 
-The screenshot of the reference goes to the roles that copy the look — the markup, the styles
-and the vector graphics. The scripts, the icons and the other mechanical work get the numbers,
+The screenshot of the reference goes to the roles that copy the look — the markup, the styles,
+the vector graphics and the role of the writing, which writes the markup and the styles at
+once. The scripts, the icons and the other mechanical work get the numbers,
 the palette and the tokens, and no picture: a picture they do not need is uploaded, read and
 paid for on every turn of the role.
 

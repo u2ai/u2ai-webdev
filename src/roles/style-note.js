@@ -113,7 +113,8 @@ export function coderStyleNote(styles = {}) {
             + 'would not be compiled at all — the build would pass, and the page would have no styles. '
             + 'The markup of the project has no stylesheet link, and it must not have one. '
             + `Do not import \`${link}\`: that name is the artifact of a build without the bundler.`
-            + `Read also \`index.html\` (classes, ID, etc.) and view reference images, and don't forget about that.`;
+            + 'The names of the classes and the IDs of the markup are in the request of the step:'
+            + ' answer to them, and do not invent a second naming.';
     }
     if (styles?.wiring === WIRINGS.BUNDLED) {
         const how = specifier && script
@@ -138,10 +139,9 @@ export function stylerStyleNote(styles = {}) {
         ? ` The compiled css of it, \`${link}\`, is the artifact of the build: nobody writes it by hand.`
         : '';
     return `
-    The stylesheet of the project: \`${source}\` (${language}). 
+    The stylesheet of the project: \`${source}\` (${language}).
     That is the only stylesheet, and that is its exact name: write that file, and never name another one.
-    Read also \`index.html\` (classes, ID, etc.) and view reference images (if have), and don't forget about that.
-    Additionally look for (about) pre-defined classes, ID, etc.; 
+    The names of the classes and the IDs of the markup are in the request of the step: answer to them, and do not invent a second naming.
     ${artifact}`;
 }
 
