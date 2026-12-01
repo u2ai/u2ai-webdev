@@ -162,8 +162,8 @@ test('the profile of a text model is tuned by the live answers of the gateway', 
 });
 
 test('read-only requests use one quarter of the model output cap', () => {
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true }), 8_192);
-    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true }), 4_000);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, null, { readOnly: true }), 10_240);
+    assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 32_000, { readOnly: true }), 5_000);
     assert.equal(maxOutputFor('google/gemini-4-hydrogen'), 65_536, 'write-ups keep the full cap');
     assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 48_000), 48_000);
     assert.equal(maxOutputFor('google/gemini-4-hydrogen', null, 16, { readOnly: true }), 4);

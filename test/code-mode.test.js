@@ -169,7 +169,7 @@ test('the program of Code Mode knows its purpose, and the standards of it', asyn
 
 test('the budget of a turn with a program is bigger than the budget of a read', () => {
     // The turn of the inspection keeps the reduced budget.
-    assert.equal(codeModeBudgetFor(1000, false), 125);
+    assert.equal(codeModeBudgetFor(1000, false), 156);
     // The turn of the write earns the budget of the write, and the program needs more.
     assert.equal(codeModeBudgetFor(1000, true, { factor: 2, ceiling: 65_536 }), 6400);
     // The ceiling of the config holds the budget back.

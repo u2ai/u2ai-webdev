@@ -40,7 +40,7 @@ import { accessFacilityDescriptions } from '../src/access/facility.js';
 function quarterCap(config, role) {
     const model = resolveRole(role, config).model;
     const cap = maxOutputFor(model, config);
-    return Math.max(4, Math.floor(cap / 8));
+    return Math.max(4, Math.floor(cap / 6.4));
 }
 
 /**
@@ -898,7 +898,7 @@ test('a role that answers with the schema and writes nothing is told to work, an
         assert.equal(api.requests[0].text?.format, undefined);
         assert.ok(api.requests[0].tools.some((tool) => tool.name === 'write_ready'));
         assert.equal(api.requests[1].text?.format, undefined, 'the second request has no JSON format');
-        assert.equal(api.requests[1].max_output_tokens, 655_36);
+        assert.equal(api.requests[1].max_output_tokens, 81_920);
         assert.equal(api.requests[2].max_output_tokens, 524_288);
         assert.equal(api.requests[3].max_output_tokens, 524_288);
         // The correction names the file of the step.

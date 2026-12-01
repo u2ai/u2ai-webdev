@@ -694,7 +694,7 @@ export async function runPipeline({
         // мёртвым числом. Теперь оба считают одно и то же.
         const stageSteps = stepsOfStage(stage.name, ctx.plan);
         ctx.turnTimeoutMs = budget > 0
-            ? Math.max(MIN_TURN_TIMEOUT_MS, Math.round(budget / Math.max(stageSteps, 1) / 8))
+            ? Math.max(MIN_TURN_TIMEOUT_MS, Math.round(budget / Math.max(stageSteps, 1) / 6.4))
             : null;
         let result = null;
         try {
