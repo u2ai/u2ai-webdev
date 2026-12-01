@@ -5,7 +5,8 @@
  *
  *   1. **Стили пишет старшая модель.** Вид работы решает, какой моделью идёт шаг: шаг со
  *      стилями — на `gpt-6.2-sol`, шаг со скриптом — на `gpt-6.1-terra`. Страница стоит
- *      дороже скрипта, и ошибка в ней видна сразу.
+ *      дороже скрипта, и ошибка в ней видна сразу. Разметка — на младшую: она пишется по
+ *      контракту имён, и контракт уже написан архитектором.
  *
  *   2. **Полировка начинается, когда работа кончена.** Раньше она начиналась после
  *      первого же написанного файла: роль писала `styles.scss` и тут же лишалась
@@ -49,9 +50,10 @@ test('the styles are written by the senior model of the family', () => {
     // Стили — старшая модель: страница дороже скрипта.
     const styles = resolveRole('builder', config, { stage: 'write', kind: 'style', phase: 'work' });
     assert.equal(styles.model, 'openai/gpt-6.2-sol');
-    // Разметка — тоже: она стоит на классах и на landmarks.
+    // Разметка — младшая: она пишется по контракту имён, и контракт уже написан
+    // архитектором. Старшая модель тут не нужна, а работа механическая.
     const markup = resolveRole('builder', config, { stage: 'write', kind: 'markup', phase: 'work' });
-    assert.equal(markup.model, 'openai/gpt-6.2-sol');
+    assert.equal(markup.model, 'openai/gpt-6.1-terra');
     // Скрипт — младшая модель: он дешевле, а ошибка в нём не видна сразу.
     const code = resolveRole('builder', config, { stage: 'write', kind: 'code', phase: 'work' });
     assert.equal(code.model, 'openai/gpt-6.1-terra');

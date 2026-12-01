@@ -195,7 +195,11 @@ export const defaults = {
        */
       kinds: {
         style: [1, 0],
-        markup: [1,  0],
+        // **Разметка — работа младшей модели.** Разметка пишется по контракту имён
+        // (step-146), и контракт уже написан архитектором: старшая модель тут не
+        // нужна. В прогоне `P9RE` шаг разметки стоил старшей модели, а работа была
+        // механическая — классы и `aria` по готовому списку.
+        markup: [0],
         code: [0],
         svg: [1, 0],
         image: [0],
@@ -205,8 +209,7 @@ export const defaults = {
         // Роль, что делает графику: старшая модель на работе и младшая на полировке.
         // Ремесло приходит по виду файла, а модель — по виду работы.
         builder: [0], // [1, 0],
-        artist: [1],
-        // The architect only answers: there is nothing for it to polish on the disk, so it
+        artist: [1],        // The architect only answers: there is nothing for it to polish on the disk, so it
         // stays on the head of the ladder. Голова — это `gpt-6.2-sol`.
         architect: [0],
         // The animator writes the motion and then answers for it: the whole session of the
