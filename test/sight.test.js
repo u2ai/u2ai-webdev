@@ -136,6 +136,41 @@ test('the stage of the sight shoots the page and asks the styler to fix the styl
     }
 });
 
+test('the polish of the styles knows the names of the markup', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-sight-names-'));
+    try {
+        await writeFile(
+            path.join(root, 'index.html'),
+            '<!doctype html><html><body><div class="page hero" id="top">x</div></body></html>',
+            'utf8',
+        );
+        await writeFile(path.join(root, 'styles.scss'), 'body { color: red; }\n', 'utf8');
+
+        const config = structuredClone(defaults);
+        config.browser.stylingVision = 'always';
+        config.browser.stylingVisionRounds = 1;
+        config.browser.devServer = 'off';
+
+        const client = fakeClient([
+            schemaAnswer('style', {
+                summary: 'The type is smaller now.',
+                tokens: [],
+                files: [{ path: 'styles.scss', content: 'body { color: red; }\n', language: 'scss' }],
+                notes: '',
+            }),
+        ]);
+
+        await sightStage({ client, config, root, task: 'A page.' });
+
+        const text = JSON.stringify(client.requests[0]?.input ?? []);
+        assert.match(text, /The names of the markup/);
+        assert.match(text, /\.hero/);
+        assert.match(text, /#top/);
+    } finally {
+        await import('node:fs/promises').then((fs) => fs.rm(root, { recursive: true, force: true }));
+    }
+});
+
 test('the stage of the sight tells the operator the model that works', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-sight-model-'));
     try {

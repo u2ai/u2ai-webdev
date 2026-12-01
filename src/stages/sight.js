@@ -31,6 +31,8 @@ import { readReferences } from '../inputs/references.js';
 import { applyFiles, filesBlock, visibleFiles } from './step.js';
 import { stylesOf } from './style-entry.js';
 import { projectFiles } from './project-files.js';
+import { markupNamesOf } from '../agent/markup-styles.js';
+import { markupNamesBlock } from './markup-names.js';
 import { picturePart, shootPage, visionEnabled, visionPrompt, comparePictures, designWidth } from './vision.js';
 import { buildProject, ensurePage } from './dev-server.js';
 import { runId } from './workspace.js';
@@ -269,12 +271,19 @@ export async function sightStage({
             // The styles as they are now: the role fixes the file that is on the disk, it does
             // not write a new one from scratch.
             const current = filesBlock(await visibleFiles(root, { files: styleFiles }, plan));
+            // The names of the markup: полировка стилей тоже отвечает на имена разметки,
+            // и список имён — единственный источник, который не обрезается.
+            const names = markupNamesBlock(await markupNamesOf({
+                root,
+                markup: (await projectFiles(root, plan)).markup,
+            }));
             const result = await runRole({
                 client,
                 config,
                 role: 'styler',
                 input: [
                     current,
+                    names,
                     visionPrompt({
                         reference: reference.names,
                         result: shot.rel,

@@ -13,8 +13,9 @@
  *   сравнивает не файлы, а имена: класс разметки и класс правила.
  *
  * @depends node:fs/promises, agent/paths
- * @usedBy stages/review, stages/styling
- * @exports markupClasses, styleClasses, checkMarkupStyles, renamedClasses
+ * @usedBy stages/review, stages/write, stages/sight, stages/step
+ * @exports markupClasses, markupIds, markupNames, styleClasses, checkMarkupStyles,
+ *          renamedClasses, markupNamesOf
  * @ai.tags styles, markup, check
  * @ai.hint io
  */
@@ -45,6 +46,45 @@ export function markupClasses(html) {
         }
     }
     return [...found].sort();
+}
+
+/**
+ * Имена `id`, которые использует разметка.
+ *
+ * ID — это имя одиночного элемента, и селектор по нему в стилях пишется как `#имя`.
+ * Якорь (`id="about"`) — это не то же самое, что оформленный элемент: якорь нужен для
+ * ссылки, а не для правила. Поэтому список ID смотрит отдельно: стили описывают ID
+ * те, что несут смысл, а не те, что стоят на якоре.
+ * @param {string} html
+ * @returns {string[]} имена, по алфавиту
+ * @exports
+ * @ai.hint pure
+ */
+export function markupIds(html) {
+    const text = String(html ?? '');
+    const found = new Set();
+    // Атрибут `id` стоит после пробела: так `data-id` не попадёт в список.
+    const pattern = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
+    for (const match of text.matchAll(pattern)) {
+        const value = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+        if (value) found.add(value);
+    }
+    return [...found].sort();
+}
+
+/**
+ * Имена разметки: классы и ID, — как список для роли, которая пишет стили.
+ *
+ * Роль, которая пишет таблицу стилей, не должна решать, какие классы у разметки: она
+ * прочитает столько, сколько успеет, а обрезка файла может отрезать половину. Список
+ * имён — это контракт: разметка называет свои части, и стили отвечают на эти имена.
+ * @param {string} html
+ * @returns {{ classes: string[], ids: string[] }}
+ * @exports
+ * @ai.hint pure
+ */
+export function markupNames(html) {
+    return { classes: markupClasses(html), ids: markupIds(html) };
 }
 
 /**
@@ -196,11 +236,13 @@ async function readText(root, rel, warnings) {
 export async function checkMarkupStyles({ root = process.cwd(), markup = [], styles = [] } = {}) {
     const used = new Set();
     const styled = new Set();
+    const ids = new Set();
     const warnings = [];
     for (const rel of asList(markup)) {
         const text = await readText(root, rel, warnings);
         if (text === null) continue;
         for (const name of markupClasses(text)) used.add(name);
+        for (const name of markupIds(text)) ids.add(name);
     }
     for (const rel of asList(styles)) {
         const text = await readText(root, rel, warnings);
@@ -212,9 +254,37 @@ export async function checkMarkupStyles({ root = process.cwd(), markup = [], sty
     return {
         used: [...used].sort(),
         styled: [...styled].sort(),
+        ids: [...ids].sort(),
         orphans,
         unused,
         ok: orphans.length === 0,
+        warnings,
+    };
+}
+
+/**
+ * Имена разметки проекта: классы и ID всех её файлов.
+ *
+ * Это то, что роль, пишущая стили, должна знать о разметке: не «прочитай `index.html`»,
+ * а список имён. Список не обрезается и не зависит от того, сколько роль успела прочитать.
+ * @param {{ root?: string, markup?: string|string[] }} request
+ * @returns {Promise<{ classes: string[], ids: string[], warnings: string[] }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function markupNamesOf({ root = process.cwd(), markup = [] } = {}) {
+    const classes = new Set();
+    const ids = new Set();
+    const warnings = [];
+    for (const rel of asList(markup)) {
+        const text = await readText(root, rel, warnings);
+        if (text === null) continue;
+        for (const name of markupClasses(text)) classes.add(name);
+        for (const name of markupIds(text)) ids.add(name);
+    }
+    return {
+        classes: [...classes].sort(),
+        ids: [...ids].sort(),
         warnings,
     };
 }

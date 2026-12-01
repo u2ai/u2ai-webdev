@@ -43,7 +43,8 @@ import { checkFiles, missingPartials, checkPicture } from '../agent/syntax.js';
 import { inputContext } from '../inputs/index.js';
 import { readReferences } from '../inputs/references.js';
 import { listStyleFiles } from './build.js';
-import { projectFiles } from './project-files.js';
+import { projectFiles, MARKUP_EXTENSIONS } from './project-files.js';
+import { markupNamesOf } from '../agent/markup-styles.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
 import { stageForRole } from './roles.js';
 import { stepScope as scopeOf, inScope as inScopeOf } from './scope.js';
@@ -52,6 +53,7 @@ import { defaultPass, passFor, passKey, passesOf, passReportName, isPassReportNa
 import { passTask, passNote, isDraftPass } from './pass-tasks.js';
 import { contractNote } from './contract.js';
 import { isWaiting } from './contract.js';
+import { markupNamesBlock } from './markup-names.js';
 import { advisorWanted, consultAdvisor } from './advisor.js';
 import { MIN_TURN_TIMEOUT_MS } from '../config/constants.js';
 import { wordsOfAnswer } from '../roles/index.js';
@@ -720,6 +722,30 @@ export function stepScope(step, plan = null) {
  * @ai.hint pure
  */
 export { inScopeOf as inScope };
+
+/**
+ * Имена разметки проекта на диске: классы и ID.
+ *
+ * Это то, что роль, пишущая стили, должна знать о разметке. Список собирается из
+ * файлов разметки, которые есть на диске, — независимо от того, сколько роль прочитала
+ * и как был обрезан файл в её запросе.
+ * @param {string} root
+ * @param {object} step
+ * @param {object|null} plan
+ * @returns {Promise<{ classes: string[], ids: string[] }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function markupNamesOfStep(root, step, plan = null) {
+    const files = await projectFiles(root, plan);
+    // Файлы разметки самого шага тоже считаются: шаг разметки пишет свой файл, и его
+    // имена — часть контракта, даже если файл ещё не записан.
+    const extra = (Array.isArray(step?.files) ? step.files : [])
+        .map((file) => String(file ?? '').trim().replace(/\\/g, '/'))
+        .filter((file) => MARKUP_EXTENSIONS.includes(path.extname(file).toLowerCase()));
+    const names = await markupNamesOf({ root, markup: [...new Set([...files.markup, ...extra])] });
+    return { classes: names.classes, ids: names.ids };
+}
 
 /**
  * The files the role sees before it writes.
@@ -1393,7 +1419,10 @@ export async function runStepStage({
                 inputs,
                 run,
                 apply,
-                extra,
+                // Имена разметки собираются **в момент шага**: разметка могла быть
+                // написана предыдущим шагом, и её имена — это то, против чего пишутся
+                // стили. Список приходит из разметки на диске, а не из плана.
+                extra: { ...extra, markupNames: await markupNamesOfStep(root, step, plan) },
                 notify,
                 env,
                 signal,
@@ -1518,6 +1547,13 @@ async function runStepPass({
             code: role === 'styler' || role === 'animator',
         }));
     if (visible) blocks.push(visible);
+    // Имена разметки: контракт между разметкой и стилями. Роль получает список, а не
+    // надежду на то, что она прочитает файл целиком: обрезка файла и недобор роли
+    // оставляли стили без половины классов, и страница оставалась без оформления.
+    if (extra?.markupNames) {
+        const names = markupNamesBlock(extra.markupNames);
+        if (names) blocks.push(names);
+    }
     if (brief && !(role === 'editor' && extra?.vectorOnly)) blocks.push(brief);
     if (design && !(role === 'editor' && extra?.vectorOnly)) blocks.push(design);
     blocks.push(order);
