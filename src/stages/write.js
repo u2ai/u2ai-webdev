@@ -148,6 +148,9 @@ export async function writeStage({
         if (check.orphans.length) {
             result.warnings.push(`Классы разметки без правил в стилях: ${check.orphans.join(', ')}.`);
         }
+        if (check.idOrphans.length) {
+            result.warnings.push(`ID разметки без правил в стилях: ${check.idOrphans.map((name) => `#${name}`).join(', ')}.`);
+        }
         if (check.unused.length) {
             result.warnings.push(`Правила стилей, для которых нет разметки: ${check.unused.join(', ')}.`);
         }

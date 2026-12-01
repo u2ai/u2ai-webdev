@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 
-import { markupClasses, markupIds, markupNames, markupNamesOf } from '../src/agent/markup-styles.js';
+import { markupClasses, markupIds, markupNames, markupNamesOf, styleClasses, styleIds, anchorIds } from '../src/agent/markup-styles.js';
 import { namesBlockText, markupNamesBlock, orphanNamesBlock } from '../src/stages/markup-names.js';
 import { markupNamesOfStep, styleGapOfStep, runStepStage } from '../src/stages/step.js';
 
@@ -33,6 +33,17 @@ test('the ids of the markup are read apart from the classes', () => {
     assert.deepEqual(markupIds(html), ['about', 'site-menu']);
     assert.deepEqual(markupClasses(html), ['nav']);
     assert.deepEqual(markupNames(html), { classes: ['nav'], ids: ['about', 'site-menu'] });
+});
+
+test('the ids of the styles are read apart from the classes', () => {
+    const scss = '#site-menu { display: none; }\n#site-menu[hidden] { display: none; }\n.nav { color: red; }\n';
+    assert.deepEqual(styleIds(scss), ['site-menu']);
+    assert.deepEqual(styleClasses(scss), ['nav']);
+});
+
+test('the anchor of a link is told apart from the element that needs a rule', () => {
+    const html = '<a href="#about">About</a><nav id="about"></nav><nav id="site-menu"></nav>';
+    assert.deepEqual(anchorIds(html), ['about']);
 });
 
 test('the attribute of data is not an id and not a class', () => {
@@ -101,6 +112,20 @@ test('the gap of the project is found on the disk', async () => {
     const gap = await styleGapOfStep(root, { files: ['src/styles.scss'] }, null);
     assert.deepEqual(gap.orphans, ['hero']);
     assert.deepEqual(gap.unused, []);
+});
+
+test('the anchor of a link is not a defect, and the id that needs a rule is', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-gap-'));
+    await writeFile(
+        path.join(root, 'index.html'),
+        '<a href="#about">About</a><nav id="about"></nav><nav id="panel"></nav>',
+        'utf8',
+    );
+    await writeFile(path.join(root, 'styles.scss'), 'body { color: red; }\n', 'utf8');
+    const gap = await styleGapOfStep(root, { files: ['src/styles.scss'] }, null);
+    // `about` is the target of a link: it needs no rule. `panel` carries a part of the
+    // page, and it stays without a shape.
+    assert.deepEqual(gap.idOrphans, ['panel']);
 });
 
 test('the gap reaches the request of the role before it writes', async () => {

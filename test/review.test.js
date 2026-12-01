@@ -328,6 +328,29 @@ test('the classes of the markup without a rule are a defect of the styles', asyn
     assert.match(issues[0].requestedChange, /hero__title/);
 });
 
+test('the ids of the markup without a rule are a defect, and the anchors are not', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-pairs-'));
+    await writeFile(
+        path.join(root, 'index.html'),
+        '<a href="#about">About</a><nav id="about"></nav><nav id="panel"></nav>',
+        'utf8',
+    );
+    await writeFile(path.join(root, 'styles.scss'), '.landing { color: red; }\n', 'utf8');
+
+    const issues = await stylePairIssues({
+        root,
+        before: [],
+        current: [],
+        markup: ['index.html'],
+        styles: ['styles.scss'],
+    });
+
+    assert.equal(issues.length, 1);
+    assert.match(issues[0].message, /#panel/);
+    // The anchor of a link needs no rule: it is not a defect.
+    assert.doesNotMatch(issues[0].message, /#about/);
+});
+
 test('the renamed classes are a defect of the markup', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-pairs-'));
     await writeFile(path.join(root, 'index.html'), '<div class="landing hero__headline"></div>', 'utf8');

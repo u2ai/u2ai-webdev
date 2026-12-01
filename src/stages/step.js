@@ -757,7 +757,7 @@ export async function markupNamesOfStep(root, step, plan = null) {
  * @param {string} root
  * @param {object} step
  * @param {object|null} plan
- * @returns {Promise<{ orphans: string[], unused: string[] }>}
+ * @returns {Promise<{ orphans: string[], unused: string[], idOrphans: string[] }>}
  * @exports
  * @ai.hint io
  */
@@ -768,7 +768,7 @@ export async function styleGapOfStep(root, step, plan = null) {
     const styles = files.styles.length ? files.styles : await listStyleFiles(root);
     if (!files.markup.length || !styles.length) return { orphans: [], unused: [] };
     const check = await checkMarkupStyles({ root, markup: files.markup, styles });
-    return { orphans: check.orphans, unused: check.unused };
+    return { orphans: check.orphans, unused: check.unused, idOrphans: check.idOrphans };
 }
 
 /**

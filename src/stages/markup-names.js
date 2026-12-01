@@ -94,10 +94,11 @@ export function markupNamesBlock(names = {}) {
  * @exports
  * @ai.hint pure
  */
-export function orphanNamesBlock({ orphans = [], unused = [] } = {}) {
+export function orphanNamesBlock({ orphans = [], unused = [], idOrphans = [] } = {}) {
     const lost = Array.isArray(orphans) ? orphans.filter(Boolean) : [];
     const extra = Array.isArray(unused) ? unused.filter(Boolean) : [];
-    if (!lost.length && !extra.length) return '';
+    const ids = Array.isArray(idOrphans) ? idOrphans.filter(Boolean) : [];
+    if (!lost.length && !extra.length && !ids.length) return '';
     const lines = [
         '## The gap between the markup and the styles',
     ];
@@ -108,6 +109,14 @@ export function orphanNamesBlock({ orphans = [], unused = [] } = {}) {
             ...lost.map((name) => `- \`.${name}\``),
             'Do not rename them and do not drop them: the markup is written, and the styles',
             'answer to the names the markup uses.',
+        );
+    }
+    if (ids.length) {
+        lines.push(
+            '',
+            'These IDs of the markup have **no rule** either, and they are not anchors of a',
+            'link — so the elements they carry stay without a shape:',
+            ...ids.map((name) => `- \`#${name}\``),
         );
     }
     if (extra.length) {

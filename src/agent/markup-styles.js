@@ -14,8 +14,8 @@
  *
  * @depends node:fs/promises, agent/paths
  * @usedBy stages/review, stages/write, stages/sight, stages/step
- * @exports markupClasses, markupIds, markupNames, styleClasses, checkMarkupStyles,
- *          renamedClasses, markupNamesOf
+ * @exports markupClasses, markupIds, markupNames, styleClasses, styleIds, anchorIds,
+ *          checkMarkupStyles, renamedClasses, markupNamesOf
  * @ai.tags styles, markup, check
  * @ai.hint io
  */
@@ -192,6 +192,47 @@ export function styleClasses(source) {
 }
 
 /**
+ * Имена ID, которые описывают стили.
+ *
+ * Селектор по ID пишется как `#имя`, и он входит в то же правило, что и класс. Разница
+ * в том, что ID в разметке часто стоит на **якоре** (`id="about"` — это цель ссылки, а
+ * не элемент, которому нужен стиль), и требовать правила для каждого такого ID — значит
+ * требовать лишнего. Поэтому ID делятся на два сорта: те, что стоят на цели ссылки
+ * (`href="#about"`), и те, что несут смысл (`#site-menu` — панель меню).
+ * @param {string} source содержимое таблицы стилей
+ * @returns {string[]} имена, по алфавиту
+ * @exports
+ * @ai.hint pure
+ */
+export function styleIds(source) {
+    const text = stripNoise(source);
+    const found = new Set();
+    for (const match of text.matchAll(/#([_a-zA-Z][\w-]*)/g)) found.add(match[1]);
+    return [...found].sort();
+}
+
+/**
+ * Имена ID, которые в разметке стоят на цели ссылки.
+ *
+ * Такой ID — это якорь: на него ссылаются, и он не обязан иметь правило. Наличие
+ * правила для него — не ошибка, а вот отсутствие — не дефект.
+ * @param {string} html
+ * @returns {string[]} имена, по алфавиту
+ * @exports
+ * @ai.hint pure
+ */
+export function anchorIds(html) {
+    const text = String(html ?? '');
+    const found = new Set();
+    // Ссылка на якорь: `href="#about"`.
+    for (const match of text.matchAll(/href\s*=\s*["']#([^"'#]+)["']/gi)) {
+        const name = String(match[1] ?? '').trim();
+        if (name) found.add(name);
+    }
+    return [...found].sort();
+}
+
+/**
  * Список файлов: строка или массив строк.
  * @param {string|string[]|null} value
  * @returns {string[]}
@@ -237,27 +278,41 @@ export async function checkMarkupStyles({ root = process.cwd(), markup = [], sty
     const used = new Set();
     const styled = new Set();
     const ids = new Set();
+    const anchors = new Set();
+    const styledIds = new Set();
     const warnings = [];
     for (const rel of asList(markup)) {
         const text = await readText(root, rel, warnings);
         if (text === null) continue;
         for (const name of markupClasses(text)) used.add(name);
         for (const name of markupIds(text)) ids.add(name);
+        for (const name of anchorIds(text)) anchors.add(name);
     }
     for (const rel of asList(styles)) {
         const text = await readText(root, rel, warnings);
         if (text === null) continue;
         for (const name of styleClasses(text)) styled.add(name);
+        for (const name of styleIds(text)) styledIds.add(name);
     }
     const orphans = [...used].filter((name) => !styled.has(name)).sort();
     const unused = [...styled].filter((name) => !used.has(name)).sort();
+    // ID без правила — это дефект только тогда, когда он не якорь. Якорь стоит на цели
+    // ссылки, и оформлять его не нужно: требование правила для каждого ID заставило бы
+    // стили описывать то, что не оформляется.
+    const idOrphans = [...ids]
+        .filter((name) => !styledIds.has(name) && !anchors.has(name))
+        .sort();
+    const idAnchors = [...ids].filter((name) => anchors.has(name)).sort();
     return {
         used: [...used].sort(),
         styled: [...styled].sort(),
         ids: [...ids].sort(),
+        anchors: idAnchors,
+        styledIds: [...styledIds].sort(),
         orphans,
         unused,
-        ok: orphans.length === 0,
+        idOrphans,
+        ok: orphans.length === 0 && idOrphans.length === 0,
         warnings,
     };
 }

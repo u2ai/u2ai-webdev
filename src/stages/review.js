@@ -504,14 +504,26 @@ export async function stylePairIssues({
                 + ' их. Не переименовывай классы в ремонте — правила стилей им соответствуют.',
         }];
     }
-    if (check.orphans.length) {
+    if (check.orphans.length || check.idOrphans.length) {
         const target = styles.find((file) => !path.basename(file).startsWith('_')) ?? styles[0];
+        const parts = [];
+        const asked = [];
+        if (check.orphans.length) {
+            parts.push(`В разметке есть классы, для которых в стилях нет ни одного правила:`
+                + ` ${check.orphans.join(', ')}. Элементы с ними остаются без оформления.`);
+            asked.push(check.orphans.join(', '));
+        }
+        if (check.idOrphans.length) {
+            const ids = check.idOrphans.map((name) => `#${name}`).join(', ');
+            parts.push(`В разметке есть ID, для которых в стилях нет ни одного правила: ${ids}.`
+                + ' Элементы с ними остаются без оформления.');
+            asked.push(ids);
+        }
         return [{
             severity: 'medium',
             path: target,
-            message: `В разметке есть классы, для которых в стилях нет ни одного правила:`
-                + ` ${check.orphans.join(', ')}. Элементы с ними остаются без оформления.`,
-            requestedChange: `Добавь правила для этих классов в ${target}: ${check.orphans.join(', ')}.`,
+            message: parts.join(' '),
+            requestedChange: `Добавь правила для этих имён в ${target}: ${asked.join(', ')}.`,
         }];
     }
     return [];
