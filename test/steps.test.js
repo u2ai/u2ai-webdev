@@ -15,6 +15,7 @@ import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promise
 
 import { stepsForRole, applyFiles, laterSteps, missingFiles, roleWorkOnDisk, stepReportPath, readStepReport, readStepReports, stepScope, inScope, orderOfWork, runStepStage, stepsOfStage } from '../src/stages/step.js';
 import { writeStage, styleTokensText } from '../src/stages/write.js';
+import { collectInputs } from '../src/inputs/index.js';
 
 /**
  * A client that answers with the ready answers, one per call.
@@ -825,6 +826,46 @@ test('the stage of the markup reports the files that were not written', async ()
     // The step is not done: the file it names is not on the disk.
     assert.equal(result.ok, false);
     assert.match(result.warnings.join(' '), /index\.html/);
+});
+
+test('the role of the writing sees the picture of the reference', async () => {
+    // Роль `builder` пишет и разметку, и стили, а обе копируют вид с картинки. Без
+    // картинки она строит страницу по словам, и угаданное не сходится с макетом.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-builder-reference-'));
+    await writeFile(path.join(root, 'landing.png'), 'png');
+    let seen = null;
+    const client = fakeClient([
+        (body) => {
+            seen = body;
+            return schemaAnswer('code', {
+                summary: 'The page.',
+                files: [{ path: 'index.html', content: '<main></main>\n', language: 'html' }],
+                commands: [],
+                notes: '',
+            });
+        },
+    ]);
+    const plan = {
+        summary: 'A landing.',
+        steps: [
+            { id: 'markup-1', title: 'Markup', role: 'builder', dependsOn: [], files: ['index.html'], criteria: ['opens'] },
+        ],
+    };
+
+    await runStepStage({
+        client,
+        config: { output: { work: './.tmp' } },
+        root,
+        task: 'Make a landing.',
+        role: 'builder',
+        plan,
+        inputs: { references: [{ path: 'landing.png', mime: 'image/png' }] },
+        runId: 'run-builder-ref',
+    });
+
+    const parts = seen.input[0].content;
+    assert.ok(parts.some((part) => part.type === 'input_image'), 'the picture is attached');
+    assert.match(parts[0].text, /is attached to this request/);
 });
 
 test('the stage of the code writes the files of the step', async () => {

@@ -68,10 +68,16 @@ export const STEPS_DIR = 'steps';
  * The scripts, the icons and the mechanical work work from the numbers and the text: the
  * picture is uploaded, read and paid for on every turn of the role, and it is of no use
  * to them.
+ *
+ * **The role `builder` is here too.** Она пишет и разметку, и стили (step-137), а обе
+ * копируют вид с картинки. Без картинки она строит страницу по словам: регионы,
+ * пропорции, настроение и расстояния приходится угадывать, и угаданное не сходится с
+ * макетом. Картинка приходит один раз за шаг и стоит одного хода — а страница без неё
+ * не та.
  * @type {ReadonlySet<string>}
  * @exports
  */
-export const LOOKS_AT_DESIGN = Object.freeze(new Set(['markup', 'styler', 'editor']));
+export const LOOKS_AT_DESIGN = Object.freeze(new Set(['markup', 'styler', 'editor', 'builder']));
 
 /**
  * The extensions of the files that hold bytes and not text.
