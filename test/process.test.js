@@ -101,6 +101,31 @@ test('a finished stage moves the cursor, a failed one does not', () => {
     assert.equal(progress.stages[1].status, 'failed');
 });
 
+test('a stage that failed without stopping the run leaves the run partial', () => {
+    // В прогоне `P7RE` стадия `graphics` не остановила прогон, а прогресс называл его
+    // `failed` — и `isOpenProgress` считал прогон закрытым, хотя дальше было что делать.
+    let progress = createProgress({ id: 'run-1', stages: [{ name: 'graphics' }, { name: 'write' }] });
+    progress = recordStep(progress, { stage: 'graphics', status: 'failed', report: 'boom', continues: true });
+    assert.equal(progress.status, 'partial');
+    assert.equal(progress.stages[0].status, 'failed');
+    // Дальше есть что делать: прогон открыт.
+    assert.ok(isOpenProgress(progress));
+});
+
+test('a run that reached the end with a partial stage is closed', () => {
+    let progress = createProgress({ id: 'run-1', stages: [{ name: 'write' }] });
+    progress = recordStep(progress, { stage: 'write', status: 'partial', continues: true });
+    assert.equal(progress.status, 'partial');
+    assert.equal(isOpenProgress(progress), false);
+});
+
+test('a stage that failed and stopped the run leaves the run failed', () => {
+    let progress = createProgress({ id: 'run-1', stages: [{ name: 'write' }] });
+    progress = recordStep(progress, { stage: 'write', status: 'failed', report: 'boom' });
+    assert.equal(progress.status, 'failed');
+    assert.equal(isOpenProgress(progress), false);
+});
+
 test('the progress keeps the done stages when the list changes', () => {
     let progress = createProgress({ id: 'run-1', stages: [{ name: 'plan' }] });
     progress = recordStep(progress, { stage: 'plan', status: 'completed' });

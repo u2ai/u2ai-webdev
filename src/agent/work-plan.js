@@ -128,13 +128,20 @@ export function syncProgress(progress, stages = []) {
  *
  * A stage that is done moves the cursor; any other status leaves the cursor on that
  * stage, so the run continues there.
+ *
+ * **The status of the progress follows the run, not the stage.** A stage that failed but
+ * did not stop the run leaves the run `partial`, and the progress says `partial` too: в
+ * прогоне `P7RE` стадия `graphics` не остановила прогон, а прогресс называл его
+ * `failed`, и `isOpenProgress` считал прогон закрытым.
  * @param {object} progress
- * @param {{ stage: string, status?: string, report?: string, files?: string[] }} outcome
+ * @param {{ stage: string, status?: string, report?: string, files?: string[],
+ *   continues?: boolean }} outcome
+ *   `continues` — прогон идёт дальше, несмотря на провал стадии
  * @returns {object}
  * @exports
  * @ai.hint pure
  */
-export function recordStep(progress, { stage, status = 'completed', report = '', files = [] } = {}) {
+export function recordStep(progress, { stage, status = 'completed', report = '', files = [], continues = false } = {}) {
     const name = String(stage ?? '').trim();
     const list = (progress?.stages ?? []).map((item) => {
         if (item.name !== name) return item;
@@ -149,14 +156,17 @@ export function recordStep(progress, { stage, status = 'completed', report = '',
         added.push({ path: file, stepId: name });
     }
     const open = list.findIndex((item) => !['completed', 'skipped'].includes(item.status));
+    // Статус прогона: провал стадии, которая **не остановила** прогон, — это `partial`,
+    // а не `failed`. Иначе прогон называется закрытым, и продолжить его нельзя.
+    const failed = status === 'failed' && !continues;
     return {
         ...progress,
         stages: list,
         files: [...(progress?.files ?? []), ...added],
         cursor: open < 0 ? list.length : open,
         stage: name,
-        status: open < 0 ? (status === 'failed' ? 'failed' : 'completed')
-            : (status === 'completed' || status === 'skipped' ? 'running' : status),
+        status: open < 0 ? (failed ? 'failed' : (status === 'partial' ? 'partial' : 'completed'))
+            : (status === 'completed' || status === 'skipped' ? 'running' : (failed ? 'failed' : 'partial')),
     };
 }
 
@@ -312,9 +322,15 @@ export function resolveResumeStep(plan, token) {
  */
 export function isOpenProgress(progress) {
     if (!progress) return false;
-    if (['completed', 'partial', 'failed', 'cancelled'].includes(progress.status)) return false;
+    // `partial` — это прогон, который **ещё идёт**: стадия не остановила его, и дальше
+    // есть что делать. Закрытым прогон делается по этому признаку только когда все
+    // стадии пройдены.
+    if (['completed', 'failed', 'cancelled'].includes(progress.status)) return false;
     const stages = Array.isArray(progress.stages) ? progress.stages : [];
-    return stages.some((stage) => !['completed', 'skipped'].includes(stage.status));
+    const open = stages.some((stage) => !['completed', 'skipped', 'partial'].includes(stage.status));
+    if (open) return true;
+    // Ни одна стадия не открыта: прогон дошёл до конца, пусть и частично.
+    return progress.status !== 'partial';
 }
 
 /**

@@ -780,6 +780,10 @@ export async function runPipeline({
             status: operatorPartial ? 'partial' : (ok ? 'completed' : 'failed'),
             report: operatorPartial ? 'One or more steps were skipped by the operator.' : reportOf(result),
             files: pipelineFiles(result),
+            // Стадия, что не остановила прогон, оставляет прогон **частичным**: провал
+            // графики или иконок не делает прогон закрытым. Иначе прогресс называл прогон
+            // `failed`, и продолжить его было нельзя (прогон `P7RE`).
+            continues: failed && NON_FATAL_STAGES.has(stage.name),
         });
         await writeProgress(root, config, run, progress);
 
