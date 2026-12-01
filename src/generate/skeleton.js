@@ -55,6 +55,30 @@ import path from 'node:path';
 export const HOUSE_MARK = 'HOUSE:';
 
 /**
+ * Is the file a skeleton of the house, and not the work of a step?
+ *
+ * Скелет пишет дом на старте, и он **ещё не написан**: `index.html` со ссылкой на
+ * скрипт и `src/main.js` с импортом стилей лежат на диске до того, как шаги их напишут.
+ * Но они выглядят как настоящие файлы, и по ним выводится порядок шагов.
+ *
+ * В прогоне `P7RE` из-за этого вышло ложное направление: `index.html` ссылался на
+ * `src/main.js`, а тот — на `src/styles.scss`, и порядок шагов стал
+ * `layout → cards → entry → motion → behavior → markup`. Разметка ушла в самый конец, и
+ * стили писались под разметку, которой ещё нет.
+ *
+ * Файл с пометкой `HOUSE:` говорит о **намерении**, а не о сделанном: он не в счёт
+ * зависимости.
+ *
+ * @param {string} text
+ * @returns {boolean}
+ * @exports
+ * @ai.hint pure
+ */
+export function isHouseSkeleton(text) {
+    return String(text ?? '').includes(HOUSE_MARK);
+}
+
+/**
  * The guidance of the house for the stylesheet.
  *
  * @returns {string[]}

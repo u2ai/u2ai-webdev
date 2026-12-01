@@ -24,7 +24,12 @@
  *   местами. Планировщик увидит это в отчёте, а прогон не будет бить по несуществующим
  *   файлам.
  *
- * @depends none
+ *   **Скелет дома в счёт не идёт.** Файлы, что дом пишет на старте (`index.html`,
+ *   `src/main.js`), помечены знаком `HOUSE:`. Они говорят о намерении, а не о сделанном:
+ *   в прогоне `P7RE` из-за них шаг с разметкой ушёл в самый конец, и стили писались под
+ *   разметку, которой ещё нет.
+ *
+ * @depends generate/skeleton
  * @usedBy stages/step, stages/plan
  * @exports stepReferences, orderStepsByFiles, referencesBetween
  * @ai.tags stages, order, dependencies
@@ -34,6 +39,8 @@
  */
 
 import path from 'node:path';
+
+import { isHouseSkeleton } from '../generate/skeleton.js';
 
 /**
  * The files a text names, in the way of the references.
@@ -113,6 +120,12 @@ export function referencesBetween(steps = [], contents = {}) {
             const rel = String(file ?? '').trim().replace(/\\/g, '/');
             const text = files[rel];
             if (typeof text !== 'string') continue;
+            // **Скелет дома не говорит о зависимости.** Файл с пометкой `HOUSE:` написан
+            // домом на старте, и он ещё не написан шагом: он говорит о намерении, а не о
+            // сделанном. В прогоне `P7RE` из-за него порядок шагов стал
+            // `layout → cards → entry → motion → behavior → markup`: разметка ушла в
+            // конец, и стили писались под разметку, которой ещё нет.
+            if (isHouseSkeleton(text)) continue;
             for (const reference of stepReferences(text)) {
                 const stem = stemOf(reference);
                 if (!stem) continue;

@@ -29,6 +29,44 @@ const CONTENTS = {
     'index.html': '<!doctype html><html><body></body></html>\n',
 };
 
+test('the skeleton of the house does not tell the order of the steps', () => {
+    // В прогоне `P7RE` дом писал на старте `index.html` со ссылкой на скрипт и
+    // `src/main.js` с импортом стилей. По этим файлам порядок шагов стал
+    // `layout → cards → entry → motion → behavior → markup`: разметка ушла в самый
+    // конец, и стили писались под разметку, которой ещё нет.
+    const steps = [
+        { id: 'markup', role: 'markup', files: ['index.html'], dependsOn: [] },
+        { id: 'entry', role: 'coder', files: ['src/main.js'], dependsOn: ['markup'] },
+        { id: 'layout', role: 'styler', files: ['src/styles.scss'], dependsOn: ['entry'] },
+    ];
+    const skeleton = {
+        'index.html': '<!doctype html><html><body><!-- HOUSE: the page is the canvas. --><div class="page"></div>'
+            + '<script type="module" src="./src/main.js"></script></body></html>\n',
+        'src/main.js': "// HOUSE: the stylesheet comes with the script.\nimport './styles.scss';\n",
+        'src/styles.scss': '.page { color: red; }\n',
+    };
+
+    // The skeleton says nothing: the order of the plan stands.
+    assert.deepEqual(referencesBetween(steps, skeleton), []);
+    const ordered = orderStepsByFiles(steps, skeleton);
+    assert.deepEqual(ordered.steps.map((step) => step.id), ['markup', 'entry', 'layout']);
+    assert.deepEqual(ordered.moved, []);
+});
+
+test('a file of a step that is really written still tells the order', () => {
+    // Настоящая зависимость работает: код импортирует стили, и стили идут раньше.
+    const steps = [
+        { id: 'layout-styles', role: 'styler', files: ['src/styles.scss'], dependsOn: ['script-contract'] },
+        { id: 'script-contract', role: 'coder', files: ['src/main.js'], dependsOn: [] },
+    ];
+    const contents = {
+        'src/styles.scss': '.page { color: red; }\n',
+        'src/main.js': "import './styles.scss';\n",
+    };
+    assert.deepEqual(referencesBetween(steps, contents).map((link) => `${link.from}->${link.to}`), ['script-contract->layout-styles']);
+    assert.deepEqual(orderStepsByFiles(steps, contents).steps.map((step) => step.id), ['layout-styles', 'script-contract']);
+});
+
 test('the references of a text are the files it names', () => {
     const text = "import './a.scss';\nimport x from './b.js';\n<img src=\"c.png\">\n";
     const names = stepReferences(text);
