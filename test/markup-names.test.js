@@ -26,6 +26,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 
 import { markupClasses, markupIds, markupNames, markupNamesOf, styleClasses, styleIds, anchorIds } from '../src/agent/markup-styles.js';
 import { namesBlockText, markupNamesBlock, orphanNamesBlock } from '../src/stages/markup-names.js';
+import { namesRule } from '../src/stages/names-rule.js';
 import { markupNamesOfStep, styleGapOfStep, runStepStage } from '../src/stages/step.js';
 
 test('the ids of the markup are read apart from the classes', () => {
@@ -169,6 +170,67 @@ test('the gap reaches the request of the role before it writes', async () => {
     const text = JSON.stringify(requests[0]?.input ?? []);
     assert.match(text, /The gap between the markup and the styles/);
     assert.match(text, /\.hero/);
+});
+
+test('the rule of the names comes first, before the task and the files', async () => {
+    // В прогоне `P8RE` список имён стоял на 16 360-м символе из 36 503 — после
+    // пятнадцати тысяч символов файлов и гайдов. К моменту записи модель читала хвост
+    // запроса, а не начало, и правило «не переименовывай» осталось в хвосте.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-rule-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page hero" id="top"></div>', 'utf8');
+    const requests = [];
+    const client = {
+        responses: {
+            /**
+             * @param {object} body
+             * @returns {Promise<object>}
+             */
+            async create(body) {
+                requests.push(JSON.parse(JSON.stringify(body)));
+                return { output: [], output_text: '' };
+            },
+        },
+    };
+    const plan = {
+        summary: 'Styles.',
+        steps: [{
+            id: 'styles-1',
+            title: 'Styles',
+            role: 'styler',
+            dependsOn: [],
+            files: ['src/styles.scss'],
+            criteria: ['the styles are there'],
+        }],
+    };
+    await runStepStage({
+        client,
+        config: { output: { work: './.tmp' } },
+        root,
+        task: 'Make the styles.',
+        role: 'styler',
+        plan,
+        runId: 'run-rule',
+    });
+
+    const text = String(requests[0]?.input?.[0]?.content?.[0]?.text ?? '');
+    const rule = text.indexOf('The names are not yours to change');
+    const step = text.indexOf('## The step');
+    const files = text.indexOf('## The files of the project');
+    assert.ok(rule >= 0, 'the rule of the names is in the request');
+    assert.ok(rule < step, 'the rule comes before the step');
+    assert.ok(rule < files, 'the rule comes before the files');
+});
+
+test('the rule of the names says that two underscores are not a hyphen', () => {
+    const rule = namesRule();
+    assert.match(rule, /Do not rename a class/);
+    assert.match(rule, /hero__board/);
+    assert.match(rule, /hero-board/);
+    assert.match(rule, /--/);
+});
+
+test('there is no rule of the names when there are no names', () => {
+    assert.equal(namesRule({ names: false }), '');
 });
 
 test('the names of the markup are in the request of the role of the styles', async () => {

@@ -55,6 +55,7 @@ import { passTask, passNote, isDraftPass } from './pass-tasks.js';
 import { contractNote } from './contract.js';
 import { isWaiting } from './contract.js';
 import { markupNamesBlock, orphanNamesBlock } from './markup-names.js';
+import { namesRule } from './names-rule.js';
 import { advisorWanted, consultAdvisor } from './advisor.js';
 import { MIN_TURN_TIMEOUT_MS } from '../config/constants.js';
 import { wordsOfAnswer } from '../roles/index.js';
@@ -1543,6 +1544,11 @@ async function runStepPass({
     advice = '',
 } = {}) {
     const blocks = [];
+    // **Правило имён — первым.** Оно идёт до задачи, до шага и до файлов: в прогоне
+    // `P8RE` список имён стоял на середине запроса, и роль переименовала половину
+    // классов (`hero__board` → `hero-board`). В начале запроса правило читается всегда.
+    const rule = namesRule({ names: Boolean(extra?.markupNames?.classes?.length || extra?.markupNames?.ids?.length) });
+    if (rule) blocks.push(rule);
     if (task) blocks.push(String(task).trim());
     blocks.push([
         `## The step ${step.id}`,
