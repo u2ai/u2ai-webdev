@@ -981,6 +981,60 @@ test('a broken file of a step is found and the role is asked to fix it', async (
     assert.deepEqual(result.steps[0].syntax.errors, []);
 });
 
+test('the classes of the markup without a rule make the step of the styles unfinished', async () => {
+    // В прогоне `P8RE` 20 классов остались без правил, и шаг был записан как `ok: true`:
+    // расхождение было только предупреждением в отчёте, и его никто не прочитал.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-steps-gap-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page hero"></div>', 'utf8');
+    const client = fakeClient([schemaAnswer('style', {
+        summary: 'The styles.',
+        tokens: [],
+        files: [{ path: 'src/styles.scss', content: '.page { color: red; }\n', language: 'scss' }],
+        notes: '',
+    })]);
+
+    const result = await runStepStage({
+        client,
+        config: { output: { work: './.tmp' } },
+        root,
+        task: 'Make the styles.',
+        role: 'styler',
+        plan: planOf('styles-1', 'styler', ['src/styles.scss']),
+        runId: 'run-gap',
+    });
+
+    // The class `hero` has no rule: the element stays without a shape, and the step is not
+    // done.
+    assert.equal(result.ok, false);
+    assert.match(result.warnings.join(' '), /hero/);
+});
+
+test('the step of the markup is not judged by the styles that are not written yet', async () => {
+    // Проверка сходимости — только для шага, что пишет стили: пока стлей нет, классы
+    // разметки без правил — это работа, которая впереди, а не дефект.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-steps-gap2-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page hero"></div>', 'utf8');
+    const client = fakeClient([schemaAnswer('markup', {
+        summary: 'The page.',
+        files: [{ path: 'index.html', content: '<div class="page hero"></div>\n', language: 'html' }],
+        landmarks: [],
+        accessibility: [],
+        notes: '',
+    })]);
+
+    const result = await runStepStage({
+        client,
+        config: { output: { work: './.tmp' } },
+        root,
+        task: 'Make the page.',
+        role: 'markup',
+        plan: planOf('markup-1', 'markup', ['index.html']),
+        runId: 'run-gap2',
+    });
+
+    assert.equal(result.ok, true);
+});
+
 test('a broken file that stays broken is an error of the step', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-steps-broken2-'));
     const broken = schemaAnswer('code', {

@@ -39,7 +39,7 @@ import { runRole, roleReason, syntaxCorrection, partialCorrection } from '../rol
 import { writeTextFile } from '../agent/fs-tools.js';
 import { openMemory } from '../agent/memory.js';
 import { resolveInside } from '../agent/paths.js';
-import { checkFiles, missingPartials, checkPicture } from '../agent/syntax.js';
+import { checkFiles, missingPartials, checkPicture, STYLE_EXTENSIONS } from '../agent/syntax.js';
 import { inputContext } from '../inputs/index.js';
 import { readReferences } from '../inputs/references.js';
 import { listStyleFiles } from './build.js';
@@ -753,6 +753,39 @@ export async function markupNamesOfStep(root, step, plan = null) {
         .filter((file) => MARKUP_EXTENSIONS.includes(path.extname(file).toLowerCase()));
     const names = await markupNamesOf({ root, markup: [...new Set([...files.markup, ...extra])] });
     return { classes: names.classes, ids: names.ids };
+}
+
+/**
+ * Сходимость имён разметки и стилей после шага.
+ *
+ * Проверка идёт **только** когда шаг пишет стили: пока стили не написаны, классы
+ * разметки без правил — это не дефект, а работа, которая впереди. Проверять раньше
+ * времени — значит ругать роль за то, что она ещё не сделала.
+ *
+ * @param {{ root: string, step: object, plan?: object|null, role?: string }} request
+ * @returns {Promise<{ orphans: string[], idOrphans: string[], unused: string[], broken: boolean }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function checkConvergence({ root, step, plan = null, role = '' } = {}) {
+    const empty = { orphans: [], idOrphans: [], unused: [], broken: false };
+    const files = (Array.isArray(step?.files) ? step.files : [])
+        .map((file) => String(file ?? '').trim())
+        .filter(Boolean);
+    // Проверка — только для шага, что пишет стили.
+    const writesStyles = files.some((file) => STYLE_EXTENSIONS.includes(path.extname(file).toLowerCase()));
+    if (!writesStyles) return empty;
+    const project = await projectFiles(root, plan);
+    const styles = project.styles.length ? project.styles : await listStyleFiles(root);
+    if (!project.markup.length || !styles.length) return empty;
+    const check = await checkMarkupStyles({ root, markup: project.markup, styles });
+    return {
+        orphans: check.orphans,
+        idOrphans: check.idOrphans,
+        unused: check.unused,
+        // Расхождение делает шаг несделанным: элемент без формы — это не готовая работа.
+        broken: check.orphans.length > 0 || check.idOrphans.length > 0,
+    };
 }
 
 /**
@@ -1838,7 +1871,23 @@ async function runStepPass({
         // The step is done when its files are on the disk: an answer without them is a
         // description of the work, not the work.
         const missing = await missingFiles(root, step.files ?? []);
-        const ok = Boolean(answer.data) && !missing.length && !errors.length && !applied.failed.length && !forgotten.length;
+        // **Сходимость имён — часть готовности шага.** Класс разметки, для которого нет
+        // правила, — это элемент без формы; правило без класса — мёртвый код. В прогоне
+        // `P8RE` 20 классов остались без правил и 14 правил остались без разметки, и
+        // шаг был записан как `ok: true`: расхождение было только предупреждением в
+        // отчёте, и его никто не прочитал.
+        const convergence = await checkConvergence({ root, step, plan, role });
+        if (convergence.orphans.length) {
+            warnings.push(`Шаг ${step.id}: классы разметки без правил в стилях: ${convergence.orphans.join(', ')}.`);
+        }
+        if (convergence.idOrphans.length) {
+            warnings.push(`Шаг ${step.id}: ID разметки без правил в стилях: ${convergence.idOrphans.map((name) => `#${name}`).join(', ')}.`);
+        }
+        if (convergence.unused.length) {
+            warnings.push(`Шаг ${step.id}: правила стилей, для которых нет разметки: ${convergence.unused.join(', ')}.`);
+        }
+        const ok = Boolean(answer.data) && !missing.length && !errors.length && !applied.failed.length
+            && !forgotten.length && !convergence.broken;
         if (missing.length) {
             warnings.push(`Шаг ${step.id}: файлы не написаны: ${missing.join(', ')}.`);
         }
