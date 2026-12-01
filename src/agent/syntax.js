@@ -98,6 +98,22 @@ export function pictureExtension(file) {
 }
 
 /**
+ * The extension of a file, when the file holds a vector.
+ *
+ * Вектор — это текст, но **не всякий текст**: рисунок в `.svg` пишется разметкой, и
+ * описание картинки словами рисунком не является. Поэтому вектор отличается от картинки
+ * и проверяется отдельно: у него должен быть корневой тег `<svg>`.
+ * @param {string} file
+ * @returns {string|null} the extension with the dot, or null
+ * @exports
+ * @ai.hint pure
+ */
+export function vectorExtension(file) {
+    const ext = path.extname(String(file ?? '').trim()).toLowerCase();
+    return SVG_EXTENSIONS.includes(ext) ? ext : null;
+}
+
+/**
  * Does the text look like a picture that was already encoded?
  *
  * A role that writes a picture as base64 writes a long line of digits; such a file is a

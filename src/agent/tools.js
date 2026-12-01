@@ -39,7 +39,8 @@ import { guidanceSearchText, guidanceRetrieveText, GUIDANCE_SOURCE } from './gui
 import { runProgram as runProgramIn, BLOCKING_COMMANDS, PRODUCTION_BUILDS } from './programs.js';
 import { createCodeModeRunner } from './code-mode.js';
 import { declarationText, codeFilesOf } from './code-span.js';
-import { pictureExtension, contentLooksLikePicture } from './syntax.js';
+import { pictureExtension, contentLooksLikePicture, vectorExtension } from './syntax.js';
+import { validateSvg } from '../vector/svg.js';
 import { inScope as inScopeOf } from '../stages/scope.js';
 import { memoryArgs, memoryConnection, callMemoryProgram } from './memory-program.js';
 import { compareWithReference } from './image-compare.js';
@@ -1136,6 +1137,22 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                         return `Файл ${target.rel} не записан: это картинка (${raster}), а текст в `
                             + 'файл картинки браузер не покажет. Нарисуйте вектор в .svg или '
                             + `превратите его в картинку инструментом \`magick\` (например "magick file.svg ${target.rel}").`;
+                    }
+                }
+                // **Вектор — это разметка, а не проза.** Файл `.svg`, в котором лежит
+                // описание картинки вместо самой картинки, браузер не покажет: корневого
+                // тега `<svg>` в нём нет. В прогоне `P7RE` роль художника описала
+                // существующие эмблемы словами («Существующая векторная эмблема.»), и четыре
+                // файла в 59–71 байт заменили настоящие рисунки в 1199 байт.
+                const vector = vectorExtension(target.rel);
+                if (vector) {
+                    const check = validateSvg(String(args.content ?? ''));
+                    if (!check.ok) {
+                        return `Файл ${target.rel} не записан: это вектор (${vector}), а в нём нет `
+                            + `корневого тега <svg> — ${check.errors[0] ?? 'разметка не разобрана'}. `
+                            + 'Вектор — это разметка: напишите сам рисунок тегами <svg>, <path>, '
+                            + '<circle> и так далее. Если рисунок уже есть на диске и его не '
+                            + 'надо менять — не пишите этот файл вовсе.';
                     }
                 }
                 const result = await writeTextFile({ root, file: target.rel, content: String(args.content ?? '') });

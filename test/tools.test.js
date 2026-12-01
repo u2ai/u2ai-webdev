@@ -124,6 +124,28 @@ test('a picture is not written as text', async () => {
     assert.match(written, /Записан/);
 });
 
+test('a vector is not written as prose', async () => {
+    const { root, tools } = await workspace();
+    // В прогоне `P7RE` роль художника описала существующие эмблемы словами
+    // («Существующая векторная эмблема.»), и четыре файла в 59–71 байт заменили
+    // настоящие рисунки в 1199 байт. Вектор — это разметка, и проза в `.svg` не
+    // рисуется.
+    const refused = await tools.execute('write_file', {
+        path: 'assets/images/award-badge.svg',
+        content: 'Существующая векторная эмблема.',
+    });
+    assert.match(refused, /не записан/);
+    assert.match(refused, /<svg>/);
+    assert.equal(existsSync(path.join(root, 'assets', 'images', 'award-badge.svg')), false);
+
+    // Настоящий вектор пишется.
+    const written = await tools.execute('write_file', {
+        path: 'assets/images/award-badge.svg',
+        content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>',
+    });
+    assert.match(written, /Записан/);
+});
+
 test('the production build is not the work of a role', async () => {
     const { root, tools } = await workspace();
     // Сборка — работа стадии `build`: она идёт после стилей и кода, и цикл
