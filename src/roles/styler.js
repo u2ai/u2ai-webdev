@@ -123,8 +123,9 @@ export const STYLE_RULES = [CORE, CSS, `
  * @ai.hint pure
  */
 export const STYLE_TOOL_RULES = `
-- Before writing styles, look for \`index.html\` (DOM, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
-- Learn about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists.
+- Before writing styles, look for \`index.html\` (DOM-tree, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
+- Learn about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists. 
+- Do not write or edit \`index.html\` before/until you write correct \`styles.scss\` file (in \`src/\` dir).
 - Look the guides up with the \`web_guidance\` tool before you write the rules of a layout, an animation or a scroll: the platform of today already holds the answer.
 - Look for a file with \`list_files\` before you write a \`@use\` of it: a file that is not there is a file nobody wrote.`;
 
@@ -211,8 +212,9 @@ ${devToolsNote({
     url: context?.pageUrl || context?.config?.browser?.url || null,
     width: context?.config?.browser?.viewport?.width ?? null,
 })}
- - Before begin/intent to writing styles, look for \`index.html\` (DOM, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
- - Look/view/read about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists.
+ - Before begin/intent to writing styles, look for \`index.html\` (DOM-tree, markup) for (make sure about) writing correct (classes, ID's) nesting/structures of style rules.
+ - Look/view/read about pre-existing (and/or pre-defined) classes, ID's, selectors. Look/view also to reference images, if exists. 
+ - Do not write or edit \`index.html\` before/until you write correct \`styles.scss\` file (in \`src/\` dir).
  - The machine compares the page with the reference: the numbers of the difference and the picture of the difference come with the request.
    The red places of that picture are the places where the page does not match the reference — those are the places to fix first.
    The picture of the page and the picture of the reference are brought to the same size before the comparison, so the difference is a difference of the page and not of the sizes.
