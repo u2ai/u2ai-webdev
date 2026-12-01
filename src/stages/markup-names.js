@@ -24,11 +24,12 @@
  *
  * @depends none
  * @usedBy stages/step, stages/write, stages/sight
- * @exports markupNamesBlock, namesBlockText
+ * @exports markupNamesBlock, namesBlockText, orphanNamesBlock
  * @ai.tags stages, styles, markup, contract
  * @ai.hint pure
  * @changed 2026-12-01 Имена разметки стали контрактом: роль получает список, а не
  *                       надежду на то, что она прочитает файл целиком.
+ * @changed 2026-12-01 Расхождение имён едет в запрос до записи, а не в отчёт после.
  */
 
 /**
@@ -78,4 +79,45 @@ export function namesBlockText({ classes = [], ids = [] } = {}) {
  */
 export function markupNamesBlock(names = {}) {
     return namesBlockText(names);
+}
+
+/**
+ * Блок расхождения: имена разметки, для которых нет ни одного правила.
+ *
+ * Класс, который разметка несёт, а правило не описывает, — это элемент без формы. Он
+ * виден на странице, и он не в том виде, в каком задуман. Раньше об этом узнавали
+ * **после** работы: стадия письма писала предупреждение в отчёт, и до него доходил
+ * тот, кто читал отчёт. Теперь расхождение едет в запрос роли — до того, как она
+ * пишет, — и роль может ответить на него своими же именами.
+ * @param {{ orphans?: string[], unused?: string[] }} gap
+ * @returns {string}
+ * @exports
+ * @ai.hint pure
+ */
+export function orphanNamesBlock({ orphans = [], unused = [] } = {}) {
+    const lost = Array.isArray(orphans) ? orphans.filter(Boolean) : [];
+    const extra = Array.isArray(unused) ? unused.filter(Boolean) : [];
+    if (!lost.length && !extra.length) return '';
+    const lines = [
+        '## The gap between the markup and the styles',
+    ];
+    if (lost.length) {
+        lines.push(
+            'These classes of the markup have **no rule** in the stylesheets, so the elements',
+            'that carry them stay without a shape. Give every one of them a rule:',
+            ...lost.map((name) => `- \`.${name}\``),
+            'Do not rename them and do not drop them: the markup is written, and the styles',
+            'answer to the names the markup uses.',
+        );
+    }
+    if (extra.length) {
+        lines.push(
+            '',
+            'These classes are described by the stylesheets, but the markup does not carry',
+            'them — the rules reach nobody. Either the markup should carry them, or the',
+            'rules should not exist:',
+            ...extra.map((name) => `- \`.${name}\``),
+        );
+    }
+    return lines.join('\n');
 }

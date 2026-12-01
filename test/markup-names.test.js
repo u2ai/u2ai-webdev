@@ -25,8 +25,8 @@ import path from 'node:path';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 
 import { markupClasses, markupIds, markupNames, markupNamesOf } from '../src/agent/markup-styles.js';
-import { namesBlockText, markupNamesBlock } from '../src/stages/markup-names.js';
-import { markupNamesOfStep, runStepStage } from '../src/stages/step.js';
+import { namesBlockText, markupNamesBlock, orphanNamesBlock } from '../src/stages/markup-names.js';
+import { markupNamesOfStep, styleGapOfStep, runStepStage } from '../src/stages/step.js';
 
 test('the ids of the markup are read apart from the classes', () => {
     const html = '<div id="site-menu" class="nav"><span id="about">A</span></div>';
@@ -79,6 +79,71 @@ test('the names of the markup of a long file are not cut', async () => {
     await writeFile(path.join(root, 'index.html'), `${filler}<div class="last-class"></div>\n`, 'utf8');
     const names = await markupNamesOf({ root, markup: ['index.html'] });
     assert.ok(names.classes.includes('last-class'), 'the last class of a long file is known');
+});
+
+test('the gap between the markup and the styles names the classes without a rule', () => {
+    const block = orphanNamesBlock({ orphans: ['award-badge', 'icon'], unused: ['services-list'] });
+    assert.match(block, /no rule/);
+    assert.match(block, /\.award-badge/);
+    assert.match(block, /\.icon/);
+    assert.match(block, /\.services-list/);
+});
+
+test('there is no gap when the names agree', () => {
+    assert.equal(orphanNamesBlock({}), '');
+    assert.equal(orphanNamesBlock({ orphans: [], unused: [] }), '');
+});
+
+test('the gap of the project is found on the disk', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-gap-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page hero"></div>', 'utf8');
+    await writeFile(path.join(root, 'styles.scss'), '.page { color: red; }\n', 'utf8');
+    const gap = await styleGapOfStep(root, { files: ['src/styles.scss'] }, null);
+    assert.deepEqual(gap.orphans, ['hero']);
+    assert.deepEqual(gap.unused, []);
+});
+
+test('the gap reaches the request of the role before it writes', async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-gap-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page hero"></div>', 'utf8');
+    await writeFile(path.join(root, 'styles.scss'), '.page { color: red; }\n', 'utf8');
+    const requests = [];
+    const client = {
+        responses: {
+            /**
+             * @param {object} body
+             * @returns {Promise<object>}
+             */
+            async create(body) {
+                requests.push(body);
+                return { output: [], output_text: '' };
+            },
+        },
+    };
+    const plan = {
+        summary: 'Styles.',
+        steps: [{
+            id: 'styles-1',
+            title: 'Styles',
+            role: 'styler',
+            dependsOn: [],
+            files: ['src/styles.scss'],
+            criteria: ['the styles are there'],
+        }],
+    };
+    await runStepStage({
+        client,
+        config: { output: { work: './.tmp' } },
+        root,
+        task: 'Make the styles.',
+        role: 'styler',
+        plan,
+        runId: 'run-gap',
+    });
+
+    const text = JSON.stringify(requests[0]?.input ?? []);
+    assert.match(text, /The gap between the markup and the styles/);
+    assert.match(text, /\.hero/);
 });
 
 test('the names of the markup are in the request of the role of the styles', async () => {

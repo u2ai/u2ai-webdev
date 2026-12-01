@@ -45,6 +45,7 @@ import { readReferences } from '../inputs/references.js';
 import { listStyleFiles } from './build.js';
 import { projectFiles, MARKUP_EXTENSIONS } from './project-files.js';
 import { markupNamesOf } from '../agent/markup-styles.js';
+import { checkMarkupStyles } from '../agent/markup-styles.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
 import { stageForRole } from './roles.js';
 import { stepScope as scopeOf, inScope as inScopeOf } from './scope.js';
@@ -53,7 +54,7 @@ import { defaultPass, passFor, passKey, passesOf, passReportName, isPassReportNa
 import { passTask, passNote, isDraftPass } from './pass-tasks.js';
 import { contractNote } from './contract.js';
 import { isWaiting } from './contract.js';
-import { markupNamesBlock } from './markup-names.js';
+import { markupNamesBlock, orphanNamesBlock } from './markup-names.js';
 import { advisorWanted, consultAdvisor } from './advisor.js';
 import { MIN_TURN_TIMEOUT_MS } from '../config/constants.js';
 import { wordsOfAnswer } from '../roles/index.js';
@@ -748,6 +749,29 @@ export async function markupNamesOfStep(root, step, plan = null) {
 }
 
 /**
+ * Расхождение между разметкой и стилями на диске: класса без правила и правила без класса.
+ *
+ * Это то, что ломает страницу молча: сборка проходит, а смотреть на результат некому.
+ * Расхождение едет в запрос роли **до** работы — роль может ответить на него своими же
+ * именами, и тогда страница не остаётся без оформления.
+ * @param {string} root
+ * @param {object} step
+ * @param {object|null} plan
+ * @returns {Promise<{ orphans: string[], unused: string[] }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function styleGapOfStep(root, step, plan = null) {
+    const files = await projectFiles(root, plan);
+    // Файлы стилей берутся и с диска: план может назвать путь, которого на диске нет
+    // (шаг стилей ещё не написан), а таблица стилей уже лежит рядом.
+    const styles = files.styles.length ? files.styles : await listStyleFiles(root);
+    if (!files.markup.length || !styles.length) return { orphans: [], unused: [] };
+    const check = await checkMarkupStyles({ root, markup: files.markup, styles });
+    return { orphans: check.orphans, unused: check.unused };
+}
+
+/**
  * The files the role sees before it writes.
  *
  * A model that cannot read the disk writes the file it has never seen — from scratch, with
@@ -1422,7 +1446,13 @@ export async function runStepStage({
                 // Имена разметки собираются **в момент шага**: разметка могла быть
                 // написана предыдущим шагом, и её имена — это то, против чего пишутся
                 // стили. Список приходит из разметки на диске, а не из плана.
-                extra: { ...extra, markupNames: await markupNamesOfStep(root, step, plan) },
+                extra: {
+                    ...extra,
+                    markupNames: await markupNamesOfStep(root, step, plan),
+                    // Расхождение имён — тоже **до** работы: роль узнаёт о нём, когда
+                    // ещё может ответить своими же именами, а не когда отчёт уже написан.
+                    gap: await styleGapOfStep(root, step, plan),
+                },
                 notify,
                 env,
                 signal,
@@ -1553,6 +1583,12 @@ async function runStepPass({
     if (extra?.markupNames) {
         const names = markupNamesBlock(extra.markupNames);
         if (names) blocks.push(names);
+    }
+    // Расхождение имён: классы разметки без правил и правила без разметки. Едет **до**
+    // работы — роль, которая пишет стили, узнаёт о нём, когда ещё может ответить.
+    if (extra?.gap) {
+        const gap = orphanNamesBlock(extra.gap);
+        if (gap) blocks.push(gap);
     }
     if (brief && !(role === 'editor' && extra?.vectorOnly)) blocks.push(brief);
     if (design && !(role === 'editor' && extra?.vectorOnly)) blocks.push(design);
