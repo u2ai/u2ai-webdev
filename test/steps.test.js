@@ -1067,6 +1067,51 @@ test('a file that fits is not cut at all', () => {
     assert.equal(clipText('short', 6000, 'index.html'), 'short');
 });
 
+test('the polish of the styles is part of the writing, not a separate stage', async () => {
+    // В прогоне `P9RE` стадия письма упала на скрипте, отдельная стадия `sight`
+    // осталась `pending`, и страница со сломанной вёрсткой осталась неполированной.
+    // Полировка живёт внутри письма: она зовётся, даже когда шаг упал.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-polish-'));
+    await writeFile(path.join(root, 'index.html'), '<div class="page"></div>', 'utf8');
+    const client = fakeClient([
+        toolAnswer('write_ready', {}),
+        toolAnswer('write_file', { path: 'src/styles.scss', content: '.page { color: red; }\n' }),
+        schemaAnswer('code', {
+            summary: 'The styles.',
+            files: [],
+            commands: [],
+            notes: '',
+        }),
+    ]);
+
+    const result = await writeStage({
+        client,
+        config: { output: { work: './.tmp' }, browser: { devServer: 'off', stylingVision: 'off' } },
+        root,
+        task: 'Make the styles.',
+        plan: planOf('styles-1', 'styler', ['src/styles.scss']),
+        architecture: { summary: 'x', stack: { style: 'scss' }, modules: [], tokens: [], notes: '' },
+        runId: 'run-polish',
+    });
+
+    // Полировка не роняет письмо: страница написана, и ревью скажет, чего не хватает.
+    assert.equal(result.ok, true);
+    assert.equal(await readFile(path.join(root, 'src', 'styles.scss'), 'utf8'), '.page { color: red; }\n');
+});
+
+test('the polish asks for the styles only, and the names of the markup come with it', async () => {
+    const { polishPrompt } = await import('../src/stages/polish.js');
+    const text = polishPrompt({
+        reference: ['landing.png'],
+        shot: '.ai/shots/page-1.png',
+        comparison: { ok: true, similarity: 87, metrics: { rmse: 0.12 }, difference: { rel: '.ai/shots/diff.png' } },
+    });
+    assert.match(text, /landing\.png/);
+    assert.match(text, /page-1\.png/);
+    assert.match(text, /87%/);
+    assert.match(text, /the names are not yours to change/);
+});
+
 test('a broken file that stays broken is an error of the step', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-steps-broken2-'));
     const broken = schemaAnswer('code', {

@@ -27,6 +27,7 @@ import { stylesOf } from './style-entry.js';
 import { runStepStage } from './step.js';
 import { projectFiles } from './project-files.js';
 import { checkMarkupStyles } from '../agent/markup-styles.js';
+import { polishStyles } from './polish.js';
 import { WRITE_ROLES } from './roles.js';
 
 /** Роль, чьи шаги исполняет эта стадия. */
@@ -138,6 +139,32 @@ export async function writeStage({
         const declared = Array.isArray(report.tokens) ? report.tokens : [];
         if (!declared.length) continue;
         report.tokensBlock = styleTokensText(declared);
+    }
+
+    // **Полировка — часть письма, а не отдельный заход.** Страница собирается и
+    // снимается сразу после того, как стили написаны, и младшая модель правит их, видя
+    // снимок и референс. Отдельная стадия `sight` не доезжала: в прогоне `P9RE` письмо
+    // упало на скрипте, `sight` осталась `pending`, и страница со сломанной вёрсткой
+    // осталась неполированной.
+    const polish = await polishStyles({
+        client,
+        config,
+        root,
+        task,
+        plan,
+        architecture,
+        inputs,
+        env,
+        notify,
+        runContext,
+        input,
+        signal,
+    });
+    result.warnings.push(...(polish.warnings ?? []).map((item) => `Полировка: ${item}`));
+    if (polish.shots.length) result.shots = polish.shots;
+    if (polish.comparisons.length) result.comparisons = polish.comparisons;
+    if (polish.written.length || polish.replaced.length) {
+        result.polished = [...polish.written, ...polish.replaced];
     }
 
     // Разметка и стили должны говорить на одном языке: класс разметки без правила — это
