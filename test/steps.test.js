@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 
-import { stepsForRole, applyFiles, laterSteps, missingFiles, roleWorkOnDisk, stepReportPath, readStepReport, readStepReports, stepScope, inScope, orderOfWork, runStepStage, stepsOfStage } from '../src/stages/step.js';
+import { stepsForRole, applyFiles, laterSteps, missingFiles, roleWorkOnDisk, stepReportPath, readStepReport, readStepReports, stepScope, inScope, orderOfWork, runStepStage, stepsOfStage, filesBlock, clipText } from '../src/stages/step.js';
 import { writeStage, styleTokensText } from '../src/stages/write.js';
 import { collectInputs } from '../src/inputs/index.js';
 
@@ -1033,6 +1033,30 @@ test('the step of the markup is not judged by the styles that are not written ye
     });
 
     assert.equal(result.ok, true);
+});
+
+test('the file is cut at a whole tag, not in the middle of one', async () => {
+    // В прогоне `P8RE` файл `index.html` в 6106 символов обрезался по лимиту в 6000, и
+    // обрыв пришёлся на середину `</div>`: роль видела файл, который выглядит сломанным.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-clip-'));
+    const filler = '<span class="filler">text</span>\n'.repeat(200);
+    await writeFile(path.join(root, 'index.html'), `${filler}<div class="hero"></div>\n`, 'utf8');
+
+    const content = await readFile(path.join(root, 'index.html'), 'utf8');
+    const block = filesBlock([{ path: 'index.html', content }], { maxFile: 6000 });
+    const shown = block.split('```')[1] ?? '';
+    // The cut is at a whole tag: no dangling `<div` at the end.
+    assert.doesNotMatch(shown.trimEnd(), /<[a-zA-Z][^>]*$/);
+    assert.match(shown, /<\/span>/);
+});
+
+test('the file of a script is cut at a whole line', () => {
+    const cut = clipText('const a = 1;\nconst b = 2;\nconst c = 3;\n', 20, 'src/main.js');
+    assert.equal(cut, 'const a = 1;');
+});
+
+test('a file that fits is not cut at all', () => {
+    assert.equal(clipText('short', 6000, 'index.html'), 'short');
 });
 
 test('a broken file that stays broken is an error of the step', async () => {

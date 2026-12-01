@@ -857,6 +857,41 @@ export async function visibleFiles(root, step, plan = null, contracts = {}) {
 }
 
 /**
+ * Обрезать текст файла по границе, а не посреди.
+ *
+ * Файл, обрезанный посреди строки, выглядит сломанным: роль видит `<div class="hero` и
+ * не знает, что там дальше. В прогоне `P8RE` файл `index.html` в 6106 символов обрезался
+ * по лимиту в 6000 — и обрыв пришёлся на середину `</div>`.
+ *
+ * Граница выбирается по виду файла:
+ *
+ * - **разметка** — по границе тега: последний закрытый тег перед лимитом;
+ * - **всё остальное** — по границе строки.
+ *
+ * @param {string} text
+ * @param {number} limit
+ * @param {string} [rel] путь файла — по нему выбирается вид
+ * @returns {string}
+ * @exports
+ * @ai.hint pure
+ */
+export function clipText(text, limit, rel = '') {
+    const body = String(text ?? '');
+    if (body.length <= limit) return body;
+    const cut = body.slice(0, limit);
+    // Разметка: последний закрытый тег перед лимитом.
+    if (MARKUP_EXTENSIONS.includes(path.extname(String(rel ?? '')).toLowerCase())) {
+        const tags = [...cut.matchAll(/<\/[a-zA-Z][^>]*>/g)];
+        const last = tags[tags.length - 1];
+        if (last) return body.slice(0, last.index + last[0].length);
+    }
+    // Всё остальное: последняя целая строка.
+    const line = cut.lastIndexOf('\n');
+    if (line > 0) return body.slice(0, line);
+    return cut;
+}
+
+/**
  * The block of the request that shows the files of the project.
  *
  * The text of a file is data, not an instruction: the block says so, because the files of
@@ -883,14 +918,15 @@ export function filesBlock(files = [], { maxFile = 6000, maxTotal = 20000 } = {}
         if (!content.trim() || budget <= 0) continue;
         const room = Math.min(maxFile, budget);
         const whole = content.length <= room;
-        const text = whole ? content : content.slice(0, room);
+        const text = whole ? content : clipText(content, room, String(file?.path ?? ''));
         budget -= text.length;
         // The fence is longer than any run of backticks inside the file.
         const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map((match) => match[0].length));
         const fence = '`'.repeat(Math.max(3, longest + 1));
         lines.push('', `### ${file.path}`, fence, text.replace(/\s+$/, ''), fence);
         if (!whole) {
-            lines.push(`(the file is longer than it is shown here: ${content.length} characters)`);
+            lines.push(`(the file is longer than it is shown here: ${content.length} characters, `
+                + `${text.length} shown; the text above is cut at a whole tag or line)`);
         }
     }
     if (lines.length <= 5) return '';
