@@ -240,6 +240,55 @@ test('the architecture keeps the states of the interface', () => {
     assert.match(brief, /the panel is open/);
 });
 
+test('the architecture keeps the names of the parts of the markup', () => {
+    // Контракт между разметкой, стилями и скриптами: имена называет архитектор, и остальные
+    // пишут по ним. Без этого списка каждая стадия учит имена из файлов других стадий и
+    // заводит свои: стили отвечают на класс, которого в разметке нет.
+    const architecture = normalizeArchitecture({
+        summary: 'A landing.',
+        stack: { framework: 'vanilla', markup: 'html', style: 'scss', script: 'javascript', iconSet: 'auto' },
+        modules: [],
+        tokens: [],
+        states: [],
+        classes: [
+            { name: 'page', kind: 'class', purpose: 'the canvas of the page' },
+            { name: 'hero__title', kind: 'class', purpose: 'the heading of the hero' },
+            { name: 'site-menu', kind: 'id', purpose: 'the panel of the menu' },
+        ],
+        notes: '',
+    });
+
+    assert.equal(architecture.classes.length, 3);
+    assert.equal(architecture.classes[0].name, 'page');
+    assert.equal(architecture.classes[2].kind, 'id');
+    // The brief of the architect carries the contract to the roles.
+    const brief = architectureText(architecture);
+    assert.match(brief, /## The names of the parts of the markup/);
+    assert.match(brief, /\.hero__title/);
+    assert.match(brief, /#site-menu/);
+    assert.match(brief, /the canvas of the page/);
+});
+
+test('the name of a part of the markup is taken as it is written', () => {
+    const architecture = normalizeArchitecture({
+        summary: 'A landing.',
+        stack: { framework: 'vanilla', markup: 'html', style: 'scss', script: 'javascript', iconSet: 'auto' },
+        modules: [],
+        tokens: [],
+        states: [],
+        classes: [
+            { name: '.page', kind: 'class', purpose: '' },
+            { name: '#site-menu', kind: 'id', purpose: '' },
+            { name: '  ', kind: 'class', purpose: '' },
+        ],
+        notes: '',
+    });
+
+    assert.equal(architecture.classes.length, 2);
+    assert.equal(architecture.classes[0].name, 'page');
+    assert.equal(architecture.classes[1].name, 'site-menu');
+});
+
 test('the name of a step tells its role, not only the extension of its files', () => {
     // Разметка, собранная в модулях, лежит файлами `.js` в каталоге `views`. По одному
     // расширению она — код, и её не пишет никто: следующая роль лезет в файл, которого нет.

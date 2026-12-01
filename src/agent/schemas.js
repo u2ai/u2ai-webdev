@@ -158,6 +158,11 @@ export const SCHEMAS = Object.freeze({
             selector: str('The class or the attribute of the state: `.is-loading`, `[aria-busy="true"]`.'),
             meaning: str('What the state means, in one line.'),
         }), 'The states of the interface: the classes the scripts put on the nodes and the styles dress them. The styles and the scripts are written against this list, not against each other.'),
+        classes: arr(strictObject({
+            name: str('The name of the class or the ID of the markup, without the dot and without the hash: `hero__title`, `site-menu`.'),
+            kind: str('One of: class, id.'),
+            purpose: str('What the part is, in one line: the card of the grid, the panel of the services, the button of the menu.'),
+        }), 'The names of the parts of the markup: the classes and the IDs the styles answer to. The markup, the styles and the scripts are written against this list.'),
         notes: str('The decisions that the modules do not show, and why they were made.'),
     }),
 

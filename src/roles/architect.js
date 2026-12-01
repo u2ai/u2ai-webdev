@@ -84,6 +84,14 @@ ${INPUTS_IN_CONTEXT}
   Inspect the image directly and infer its hierarchy, proportions, palette and spacing; do not request or run a measurer.
 - Keep the structure as small as the task allows. A module that holds one function and is used once is a function.
 - Additionally pre-define markup/DOM classes, ID's, etc for guide other stages (such as markup, styling or coding).
+- **Name the parts of the markup.** The classes and the IDs are a contract: the markup writes
+  them, the styles dress them, and the scripts put the states on them. Name every part of
+  the page here — the panel, the card, the heading, the button, the menu — and say in one
+  line what each one is. Without this list the stages learn the names from each other's
+  files, and each of them guesses its own: the styles answer to a class the markup does
+  not have, and the page stays without a shape.
+- A class that is named here is a class the styles must describe, and a class the styles
+  describe is a class the markup must carry. The list is the promise of both sides.
 
 ${UNTRUSTED}`;
 }

@@ -128,12 +128,27 @@ export function normalizeArchitecture(data = {}, config = {}, plan = null) {
         };
     }).filter((state) => state.name);
 
+    // Имена частей разметки: классы и ID. Это контракт между разметкой, стилями и
+    // скриптами: архитектор называет части, и остальные пишут по этим именам.
+    const classes = (Array.isArray(source.classes) ? source.classes : []).map((item) => {
+        const entry = item && typeof item === 'object' ? item : {};
+        const name = String(entry.name ?? '').trim().replace(/^\./, '').replace(/^#/, '');
+        if (!name) warnings.push('Имя части разметки без имени пропущено.');
+        const kind = String(entry.kind ?? 'class').trim().toLowerCase() === 'id' ? 'id' : 'class';
+        return {
+            name,
+            kind,
+            purpose: String(entry.purpose ?? '').trim(),
+        };
+    }).filter((entry) => entry.name);
+
     return {
         summary: String(source.summary ?? '').trim(),
         stack: normalizedStack,
         modules,
         tokens,
         states,
+        classes,
         notes: String(source.notes ?? '').trim(),
         styles,
         warnings,
@@ -203,6 +218,20 @@ export function architectureText(architecture = {}) {
             const selector = state.selector ? ` (${state.selector})` : '';
             const meaning = state.meaning ? ` — ${state.meaning}` : '';
             out.push(`- ${state.name}${selector}${meaning}`);
+        }
+        out.push('');
+    }
+
+    if (architecture.classes?.length) {
+        out.push('## The names of the parts of the markup');
+        out.push('- These are the names of the parts of the page: the classes and the IDs.');
+        out.push('  The markup writes them, the styles dress them, and the scripts put the');
+        out.push('  states on them. All three are written against this list, not against each');
+        out.push('  other — so a name that changes under the written code breaks the page.');
+        for (const entry of architecture.classes) {
+            const mark = entry.kind === 'id' ? `#${entry.name}` : `.${entry.name}`;
+            const purpose = entry.purpose ? ` — ${entry.purpose}` : '';
+            out.push(`- ${mark}${purpose}`);
         }
         out.push('');
     }
