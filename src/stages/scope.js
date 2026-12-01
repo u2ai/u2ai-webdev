@@ -54,6 +54,15 @@ export function stepScope(step, plan = null) {
  * named. The file of another step is not: that file is the work of that step, and the
  * answer of this role does not get to write over it.
  *
+ * **A file of no step is free only when it lies in the directory of the step.** Раньше
+ * любой файл, что не принадлежал другому шагу, проходил: границы говорили «не чужой» — и
+ * всё. В прогоне `P7RE` роль художника отвечала на шаг с картинками `.png`, а записала
+ * четыре файла `.svg` — файлов, которых в шаге не было, и они заменили настоящие
+ * рисунки.
+ *
+ * Шаг отвечает за файлы своего каталога: модуль рядом с тем, что шаг назвал, — его
+ * работа, а файл в другом месте проекта — нет.
+ *
  * @param {string} rel
  * @param {{ paths?: string[], owned?: string[] }|null} scope
  * @returns {boolean}
@@ -75,5 +84,13 @@ export function inScope(rel, scope) {
     for (const item of Array.isArray(scope.owned) ? scope.owned : []) {
         if (owns(item)) return false;
     }
-    return true;
+    // Файл, который шаг не назвал, — его работа, если он лежит в каталоге файлов шага.
+    // Файл в другом месте проекта — чужая работа, даже если он никому не принадлежит.
+    const dirs = (Array.isArray(scope.paths) ? scope.paths : [])
+        .map((item) => String(item ?? '').replace(/\\/g, '/').replace(/\/+$/, ''))
+        .filter(Boolean)
+        .map((item) => (item.includes('/') ? item.slice(0, item.lastIndexOf('/')) : ''))
+        .filter(Boolean);
+    const here = name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '';
+    return dirs.includes(here);
 }

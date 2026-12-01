@@ -298,8 +298,12 @@ test('the boundaries of a step are its files and the files of no other step', ()
     assert.ok(inScope('src/assets/icons/mail.svg', scope));
     // The file of another step is not.
     assert.equal(inScope('src/styles/main.scss', scope), false);
-    // The file of no step is free.
-    assert.ok(inScope('src/scripts/main.js', scope));
+    // The file of no step is free **in the directory of the step**: a module beside the
+    // file the step named is the work of the step. A file in another corner of the project
+    // is not — в прогоне `P7RE` роль художника записала четыре файла `.svg`, которых в
+    // её шаге не было, и они заменили настоящие рисунки.
+    assert.ok(inScope('src/assets/icons/extra.svg', scope));
+    assert.equal(inScope('src/scripts/main.js', scope), false);
 });
 
 test('the answer of a role does not overwrite the file of another step', async () => {
@@ -431,8 +435,12 @@ test('a file that could not be written fails the step', async () => {
 
     // The step is not done: the file of the answer is not on the disk.
     assert.equal(result.ok, false);
-    assert.deepEqual(result.steps[0].applied.failed, ['../escape.js']);
-    assert.ok(result.warnings.some((item) => /не записаны/.test(item)));
+    // The file is outside the boundaries of the step, so it is not written at all — and
+    // the role is told about it.
+    assert.deepEqual(result.steps[0].applied.failed, []);
+    assert.deepEqual(result.steps[0].applied.skipped, ['../escape.js']);
+    assert.ok(result.warnings.some((item) => /вне границ/.test(item)));
+    assert.ok(result.warnings.some((item) => /не написаны/.test(item)));
 });
 
 test('a step whose answer was lost is done again', async () => {
