@@ -38,6 +38,7 @@ import { toolForName } from './tool-pointer.js';
 import { guidanceSearchText, guidanceRetrieveText, GUIDANCE_SOURCE } from './guidance.js';
 import { runProgram as runProgramIn, BLOCKING_COMMANDS, PRODUCTION_BUILDS } from './programs.js';
 import { createCodeModeRunner } from './code-mode.js';
+import { repairProgram } from './code-repair.js';
 import { declarationText, codeFilesOf } from './code-span.js';
 import { pictureExtension, contentLooksLikePicture, vectorExtension } from './syntax.js';
 import { validateSvg } from '../vector/svg.js';
@@ -482,7 +483,7 @@ async function entryPage(root, page = '') {
  * @returns {{ execute: (name: string, args: object) => Promise<string>, specs: object[],
  *   specsFor: Function, setWriteDirs: Function, writeDirs: Function }}
  */
-export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null, purposeGuides = null, askSenior = null, seniorClient = null, seniorModel = null, seniorEffort = null, seniorStep = null, seniorBudget = null }) {
+export function createToolset({ root, config, role = null, mcp = [], writeDirs = null, writeFiles = null, env = process.env, context = null, map = null, notify = null, signal = null, askUser = null, scope = null, purposeGuides = null, askSenior = null, seniorClient = null, seniorModel = null, seniorEffort = null, seniorStep = null, seniorBudget = null, repairClient = null, repairModel = null, repairEffort = null }) {
     const mcpTools = mcpToolEntries(mcp);
     const mcpSpecs = mcpTools.map((entry) => ({
         type: 'function',
@@ -1362,6 +1363,24 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     // Гайды назначения: программа знает стандарты той работы, что она
                     // делает, и стандарты едут вместе с ней, а не лежат в промпте роли.
                     purposeGuides: typeof purposeGuides === 'function' ? purposeGuides : null,
+                    // **Закон трёх попыток.** Провал программы чинит модель: дом спрашивает
+                    // её узким запросом и запускает починенную программу снова.
+                    // Модель и усилие могут быть функциями: ход сменил модель — починка
+                    // идёт той, что пишет программу сейчас.
+                    repair: repairClient?.responses?.create
+                        ? async ({ code, reason, output, error, attempt }) => await repairProgram({
+                            client: repairClient,
+                            model: typeof repairModel === 'function' ? repairModel() : repairModel,
+                            effort: typeof repairEffort === 'function' ? repairEffort() : repairEffort,
+                            code,
+                            reason,
+                            output,
+                            error,
+                            attempt,
+                            signal,
+                            notify,
+                        })
+                        : null,
                 });
                 return await runner(args ?? {});
             }

@@ -999,6 +999,13 @@ export async function runRole({
         seniorEffort,
         seniorStep: context?.step ?? null,
         seniorBudget: maxOutputFor(seniorModel, config, null, { readOnly: true }),
+        // **Починка программы.** Закон трёх попыток: провал программы чинит модель,
+        // и чинит она её сама — узким запросом, без инструментов и без схемы.
+        // Модель и усилие — **функции**: ход может сменить модель (фаза прогона), и
+        // починка должна идти той моделью, что пишет программу сейчас.
+        repairClient: client,
+        repairModel: () => currentModel ?? null,
+        repairEffort: () => currentEffort ?? null,
     });
     // A delegated role never hands work over again: the hand-over is one level deep.
     const roleToolNames = inputChannel?.interactive && config?.tools?.ask_user !== false
