@@ -1363,6 +1363,13 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     // Гайды назначения: программа знает стандарты той работы, что она
                     // делает, и стандарты едут вместе с ней, а не лежат в промпте роли.
                     purposeGuides: typeof purposeGuides === 'function' ? purposeGuides : null,
+                    // The virtual file system: node:vfs в памяти, с формой node:fs.
+                    // Модуль экспериментальный, и Node.js даёт его только с флагом
+                    // `--experimental-vfs` — в скриптах запуска флаг уже стоит.
+                    useVfs: config?.tools?.code_mode_vfs !== false,
+                    maxAttempts: Number.isSafeInteger(Number(config?.limits?.codeModeAttempts))
+                        ? Number(config.limits.codeModeAttempts)
+                        : undefined,
                     // **Закон трёх попыток.** Провал программы чинит модель: дом спрашивает
                     // её узким запросом и запускает починенную программу снова.
                     // Модель и усилие могут быть функциями: ход сменил модель — починка

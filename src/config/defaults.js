@@ -398,6 +398,13 @@ export const defaults = {
     codeModeMaxOutputTokens: 65_536,
     /** How long one program of Code Mode may run, in milliseconds. */
     codeModeTimeoutMs: 60_000,
+    /**
+     * The law of three attempts: how many times a program of Code Mode may run.
+     *
+     * Первая попытка — это программа модели. Вторая и третья — починенная программа:
+     * провал чинит модель, и ходы роли при этом не тратятся.
+     */
+    codeModeAttempts: 3,
   },
 
   // --- tools ----------------------------------------------------------------
@@ -434,6 +441,17 @@ export const defaults = {
     delegate: true,
     /** Write a program and run it in a sandbox, instead of calling the tools one by one. */
     code_mode: true,
+    /**
+     * May a program of Code Mode use the virtual file system?
+     *
+     * The VFS is `node:vfs` of Node.js: a file system in the memory with the whole shape
+     * of `node:fs` — streams, дескрипторы, и загрузка модулей из неё. The module is
+     * **experimental**, и Node.js даёт его только с флагом `--experimental-vfs`.
+     *
+     * The switch is off by default in the config, and **включён по умолчанию в
+     * скриптах запуска** (`.sh`, `.cmd`, `.ps1`): там флаг уже стоит, и VFS работает.
+     */
+    code_mode_vfs: true,
     /** Ask the senior model of the house a question in the middle of the work. */
     ask_senior: true,
     /** Call the external `ai-decompose` CLI. */
