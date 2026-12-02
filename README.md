@@ -2595,7 +2595,7 @@ await library.call(ctx + '.fillRect', [0, 0, 800, 600]);
 const png = await library.call(surface + '.toDataURL', ['image/png']);
 ```
 
-The whole API of every library is reachable. The house knows three of them, and a package
+The whole API of every library is reachable. The house knows seven of them, and a package
 loads only the ones it really has:
 
 | Library | What it is for |
@@ -2603,6 +2603,37 @@ loads only the ones it really has:
 | `canvas` | Drawing surfaces: shapes, text, paths, and the PNG or the SVG out of them. |
 | `magick` | The wasm of ImageMagick: convert, resize, crop, trim, compare — where no program is installed. |
 | `openvector` | The tracer: a raster becomes an editable vector. |
+| `math` | The statistics and the matrices: `mean`, `median`, `stdev`, `quantile`, `corr`, `linear`, `determinant`, `inverse`, `solve`, `svd`. |
+| `pixels` | The pictures: `compare`, `resize`, `metadata`, `decode`, `encode`. |
+| `colors` | The colours: `convert`, `parse`, `format` — every space of the colour. |
+| `formats` | The formats of the house: `parse`, `encode`, `detect`, `best`, `shape`. |
+
+### The libraries of plain data
+
+The libraries come in two kinds, and the difference matters.
+
+The **native** ones — `canvas`, `magick`, `openvector` — hold objects that live in the host: a
+surface, a document, a session. Such an object never crosses the border; the program holds an
+opaque id for it, and that id is the beginning of the path of the next call.
+
+The **plain-data** ones — `math`, `pixels`, `colors`, `formats` — hold nothing at all. A matrix
+goes in as an array of arrays and comes back as an array of arrays; a colour is an object of
+numbers; a picture travels in base64. There is no id in them, there is nothing to unwrap, and
+the program cannot call a member of a module by accident.
+
+```js
+const mean = await library.call('math.mean', [[1, 2, 3]]);              // 2
+const det = await library.call('math.determinant', [[[1, 2], [3, 4]]]); // -2
+const parsed = await library.call('formats.parse', ['{"a":1}']);        // { a: 1 }
+const hex = await library.call('colors.format', [{ text: '#ff0000' }]); // '#ff0000'
+```
+
+The statistics are the house's own: no dependency, no installation, no version to keep in step.
+The special functions — `erf`, `erfc`, `gamma`, `gammaln` — are stdlib's, and they are
+**optional**: a house without them works, and the catalogue says plainly that they are not there.
+
+**Считай, а не выдумывай.** A model that writes out an arithmetic by hand is wrong often enough
+to matter. The house counts instead: the program asks for the number, and the number is right.
 
 **The border carries data both ways and nothing else.** A native object — a canvas, a document,
 a session — never leaves the host: it stays in a table there, and the program holds an opaque id
@@ -2614,6 +2645,65 @@ function handed to the host is harmless. The border therefore carries data both 
 sandbox stays a sandbox.
 
 A call that fails throws into the program, and the program may catch it and go on.
+
+### The law of three attempts
+
+A program may fail. It may have a typo, it may call a tool that does not exist, it may read a
+file that is not there. A failure is not a disaster — it is a mistake with a readable cause, and
+the model that wrote the program is the one who can fix it.
+
+So the house gives it **three attempts**. The first run fails, the house asks the model to repair
+the program, and the repaired program runs. Three failures and the house stops: the cause is then
+not a mistake of the code but a mistake of the task, and no fourth attempt will find it.
+
+The repair is a **narrow request to the model**: the text of the program, the reason of the
+failure and the output of the run — nothing else. The history of the role does not travel with
+it, so the repair costs little and does not pollute the context of the role. The turns of the
+role are not spent either: the whole law happens **inside one call of the tool**.
+
+The number of the attempts is `limits.codeModeAttempts`, and it is three.
+
+### The cache of the programs
+
+The text of a program lives in the **memory of the process**, not on the disk. The disk is for
+the product and for the state of the run; the cache is a scratch of the house — fast, private,
+and gone when the process is gone. The key of an entry is the content of the program: the same
+text with the same tools is the same program, whatever the model called it.
+
+The cache is bounded three ways, because an unbounded cache in a long run is a leak: the entries
+expire by time, the number of the entries is capped, and the sum of their bytes is capped too.
+
+### The virtual file system
+
+The RAM-FS (`fs` inside the program) is the data of the program: the text it reads and the
+bytes it writes. It is not `node:fs` — it has no streams, no descriptors, and no module can be
+loaded from it.
+
+The **VFS** is the other thing: `node:vfs` of Node.js, a file system in the memory with the
+whole shape of `node:fs`, from which modules are loaded. The two are not rivals — the RAM is
+the data, the VFS is a real file system, for the modules and for what does not fit in the RAM.
+
+```js
+if (vfs.available) {
+    await vfs.mkdir('/data', { recursive: true });
+    await vfs.writeText('/data/notes.txt', 'the notes');
+    const text = await vfs.readText('/data/notes.txt');
+}
+```
+
+Three things about the VFS are worth knowing, and each of them was found the hard way:
+
+- The module of Node.js is **experimental**: `node:vfs` is given only with the flag
+  `--experimental-vfs`. Without it the program sees `vfs.available === false` and
+  `vfs.reason` says why.
+- The mount is **per-thread**: the mount of the parent is not seen by the worker. So the VFS of
+  the sandbox lives in the worker, and the program works with it there.
+- After the mount the instance itself stops working, and every operation goes through the mount
+  point.
+
+The flag is unknown to the Node.js older than 26.4, and there it is fatal. So the **scripts of
+the house** (`.sh`, `.cmd`, `.ps1`) ask the version of Node first and turn the flag on only
+where it is known. The switch of the program itself is `tools.code_mode_vfs`.
 
 ## The access layer
 
