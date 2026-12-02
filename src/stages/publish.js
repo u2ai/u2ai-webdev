@@ -56,6 +56,17 @@ export async function publishRun(root, config = {}, progress = {}) {
     const pictures = projectPath(config?.pictures?.dir);
     if (pictures) artifacts.pictures = pictures;
 
+    // The assets the run took out of the library of the house: the contract says where
+    // they came from, so the next run knows that the file of the project is a copy.
+    const fromLibrary = (progress?.library ?? [])
+        .map((asset) => ({
+            name: String(asset?.name ?? '').trim(),
+            path: String(asset?.path ?? '').trim(),
+            store: String(asset?.store ?? 'blob'),
+        }))
+        .filter((asset) => asset.name && asset.path);
+    if (fromLibrary.length) artifacts.libraryAssets = fromLibrary.map((asset) => asset.path);
+
     return await publish(root, HOUSE_SYSTEMS.webdev, {
         delivery: '.',
         artifacts,
@@ -63,6 +74,7 @@ export async function publishRun(root, config = {}, progress = {}) {
             runId: progress?.id ?? null,
             status: progress?.status ?? null,
             files,
+            ...(fromLibrary.length ? { libraryAssets: fromLibrary } : {}),
         },
     });
 }
