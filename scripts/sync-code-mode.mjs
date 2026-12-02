@@ -96,7 +96,7 @@ const COPIES = [
 ];
 
 /** The modules of Code Mode. */
-const MODULES = ['code-mode.js', 'code-libraries.js', 'code-cache.js'];
+const MODULES = ['code-mode.js', 'code-libraries.js', 'code-cache.js', 'code-math.js', 'code-pixels.js', 'code-colors.js', 'code-formats.js'];
 
 /**
  * The modules of the formats: общий парсер дома.
