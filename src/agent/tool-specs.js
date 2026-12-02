@@ -360,6 +360,44 @@ export const TOOL_SPECS = Object.freeze({
         required: ['name'],
         roles: [],
     },
+    asset_search: {
+        configKey: 'asset_search',
+        description: 'Find an asset in the library of the house: the pictures, the vectors, the icons '
+            + 'and the fonts that are already there. The library is shared by every system, and it is '
+            + 'the reason a graphic is not drawn twice: ask the library before you draw, and take the '
+            + 'asset that is there instead of making a new one. The answer is a list of the assets with '
+            + 'their tags, their frame and the path of the file of each — the path is what the page links '
+            + 'to, and the file may be copied into the project.',
+        parameters: {
+            type: 'object',
+            properties: {
+                query: str('The words of the search: the subject of the picture, or a tag.'),
+                kind: str('The kind of the asset: image | svg | video | model3d | font | icon | audio. '
+                    + 'Empty = every kind.'),
+                limit: int('How many assets to name. Default 20.'),
+            },
+            required: ['query'],
+            additionalProperties: false,
+        },
+        required: ['query'],
+        roles: ['planner', 'architect', 'artist', 'illustrator', 'editor', 'reviewer', 'auditor'],
+    },
+    asset_use: {
+        configKey: 'asset_use',
+        description: 'Take an asset out of the library of the house: the bytes of it, as a path, as a data '
+            + 'URL, as base64 or as the bytes themselves. Say how the bytes are needed.',
+        parameters: {
+            type: 'object',
+            properties: {
+                name: str('The name of the asset in the library.'),
+                mode: str('How the bytes are given: path | url | base64 | bytes. Default path.'),
+            },
+            required: ['name'],
+            additionalProperties: false,
+        },
+        required: ['name'],
+        roles: ['artist', 'illustrator', 'editor'],
+    },
     run_skill: {
         configKey: 'skill',
         description: 'Run the command a skill pack declares. The pack must name the command in its frontmatter. '

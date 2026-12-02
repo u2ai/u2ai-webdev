@@ -33,6 +33,7 @@
 
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
+import { assetTools } from '../assets/tools.js';
 
 /**
  * The forms of a name of a graphic.
@@ -72,10 +73,18 @@ function nameForms(stem) {
  * @exports
  * @ai.hint io
  */
-export async function inspectAssets(root, pictures = [], vectors = []) {
+export async function inspectAssets(root, pictures = [], vectors = [], library = []) {
     const drawn = [];
     const prepared = [];
     const missing = [];
+
+    // Ассеты библиотеки: то, что уже нарисовано в других системах дома. Под своим именем
+    // они не лежат, но по словам — находятся.
+    const fromLibrary = new Map();
+    for (const asset of Array.isArray(library) ? library : []) {
+        const name = String(asset?.name ?? '').trim().toLowerCase();
+        if (name) fromLibrary.set(name, asset);
+    }
 
     // The cut-outs of the reference: по имени файла. Вырезанный из референса объект —
     // это и есть ассет.
@@ -103,6 +112,13 @@ export async function inspectAssets(root, pictures = [], vectors = []) {
         const stem = path.posix.basename(name).replace(/\.[^.]+$/, '').toLowerCase();
         const cut = nameForms(stem).map((form) => cutouts.get(form)).find(Boolean);
         if (cut) {
+            prepared.push(name);
+            continue;
+        }
+        // Тот же объект, но уже нарисованный в другой системе дома: он лежит в библиотеке
+        // ассетов, и рисовать его заново — значит сделать хуже, чем уже есть.
+        const inLibrary = nameForms(stem).map((form) => fromLibrary.get(form)).find(Boolean);
+        if (inLibrary) {
             prepared.push(name);
             continue;
         }
@@ -191,6 +207,13 @@ export async function lookAtAssets({
     }
     if (!candidates.length) return empty;
 
+    // The library first: it is free, and it knows what the other systems of the house have
+    // already drawn. The look of the model is a paid turn, and it is needed only when the
+    // library has nothing to say.
+    const library = await lookInLibrary({ config, root, vectors, pictures });
+    warnings.push(...library.warnings);
+    const inLibrary = library.found;
+
     try {
         const { runRole } = await import('../roles/index.js');
         const result = await runRole({
@@ -201,12 +224,17 @@ export async function lookAtAssets({
                 task ? String(task).trim() : '',
                 '## The graphics to look at:',
                 candidates.map((item) => `- ${item}`).join('\n'),
+                inLibrary.length
+                    ? '## The assets of the library of the house (already drawn, do not draw them again):\n'
+                        + inLibrary.map((item) => `- ${item.name}: ${item.path}`).join('\n')
+                    : '',
             ].filter(Boolean).join('\n\n'),
             context: {
                 task: String(task ?? ''),
                 step: { id: 'assets', title: 'Look at the graphics of the project', files: candidates },
                 candidates,
                 pictures,
+                library: inLibrary,
             },
             root,
             env,
@@ -278,4 +306,56 @@ export function assetInspection(state = {}) {
         ? `To draw: ${missing.join(', ')}.`
         : 'Nothing of this step has to be drawn.');
     return lines.join('\n');
+}
+
+/**
+ * The assets of the library of the house, that the plan asks for.
+ *
+ *   Взгляд модели — платный осмотр: он стоит одного хода и одного ответа, и он нужен
+ *   только тогда, когда **код** не может решить сам. Но код знает только имена файлов, а
+ *   библиотека ассетов — это то, что уже нарисовано в других системах: там ассет лежит
+ *   под другим именем, и по имени его не найти.
+ *
+ *   Поэтому порядок такой: сначала библиотека (бесплатно, по словам), потом — если
+ *   ничего не нашлось — взгляд модели (платно, своими глазами).
+ *
+ * @param {{ config?: object, root?: string, vectors?: string[], pictures?: object[] }} request
+ * @returns {Promise<{ found: Array<{ name: string, path: string, tags: string[] }>, warnings: string[] }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function lookInLibrary({ config = {}, root = process.cwd(), vectors = [], pictures = [] } = {}) {
+    const warnings = [];
+    const found = [];
+    if (config?.assets?.enabled === false) return { found, warnings };
+
+    // Слова запроса: имена файлов плана и имена нарезок — без номера кадра и без слова
+    // `asset`, как их видит `nameForms`.
+    const words = new Set();
+    const addWords = (rel) => {
+        const stem = path.posix.basename(String(rel ?? '').trim().replace(/\\/g, '/')).replace(/\.[^.]+$/, '').toLowerCase();
+        if (!stem) return;
+        for (const form of stem.split('-')) {
+            const word = form.replace(/^\d+$/, '').trim();
+            if (word.length >= 3) words.add(word);
+        }
+    };
+    for (const vector of Array.isArray(vectors) ? vectors : []) addWords(vector);
+    for (const picture of Array.isArray(pictures) ? pictures : []) addWords(picture?.file ?? picture?.name ?? '');
+    if (!words.size) return { found, warnings };
+
+    const library = assetTools({ cwd: root, config });
+    for (const word of [...words].slice(0, 8)) {
+        try {
+            const answer = await library.asset_search({ query: word, limit: 5 });
+            for (const asset of answer?.assets ?? []) {
+                if (found.some((item) => item.path === asset.path)) continue;
+                found.push({ name: asset.name, path: asset.path, tags: asset.tags ?? [] });
+            }
+        } catch (error) {
+            warnings.push(`The library of the assets did not answer: ${error?.message ?? error}`);
+            break;
+        }
+    }
+    return { found, warnings };
 }

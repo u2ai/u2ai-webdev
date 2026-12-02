@@ -43,6 +43,7 @@ export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'copy_path', 'search_files',
     'find_line', 'patch_file', 'generate_svg', 'download_icons', 'search_icons',
     'call_ai_image', 'magick', 'image_size', 'read_skill', 'web_guidance', 'call_ai_memory',
+    'asset_search', 'asset_use',
 ];
 
 /** How many turns the role may spend. */

@@ -49,6 +49,7 @@ import { firstPageId } from './devtools.js';
 import { isInside, resolveInside } from './paths.js';
 import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
 import { createAccess } from '../access/index.js';
+import { assetTools } from '../assets/tools.js';
 import { encodeForModel } from '../shared/model-format.js';
 import { findChromium, findEgo, resolveEngine, screenshotPage, startStaticServer } from './browser.js';
 import { ensurePage } from '../stages/dev-server.js';
@@ -514,6 +515,11 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
         if (!access) access = createAccess({ root, config, env });
         return access;
     };
+
+    // The library of the assets of the house: the graphics that are already made, in every
+    // system of the house. The toolset of the run reaches it, and the stage of the graphics
+    // looks into it before it draws anything.
+    const library = assetTools({ cwd: root, config, env });
 
     /**
      * The names of the tools the toolset may run.
@@ -1614,6 +1620,32 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 return await callMeasure(args);
             case 'call_ai_image':
                 return await callBridge('ai-image', args);
+            case 'asset_search': {
+                // The library of the assets of the house: the answer is a list of the assets
+                // with their tags, their frame and the path of the file of each.
+                const found = await library.asset_search({
+                    query: String(args.query ?? ''),
+                    kind: args.kind ?? null,
+                    limit: Number(args.limit) || 20,
+                });
+                if (!found.assets?.length) {
+                    return `The library of the assets has nothing for "${found.query ?? ''}".`;
+                }
+                return found.assets
+                    .map((asset) => `- ${asset.name} (${asset.kind}, ${asset.width ?? '?'}x${asset.height ?? '?'}): `
+                        + `${asset.tags?.join(', ') || 'no tags'} — ${asset.path}`)
+                    .join('\n');
+            }
+            case 'asset_use': {
+                const asset = await library.asset_use({
+                    name: String(args.name ?? ''),
+                    mode: String(args.mode ?? 'path'),
+                });
+                if (asset.mode === 'path') return asset.path;
+                if (asset.mode === 'url') return asset.url;
+                if (asset.mode === 'base64') return asset.base64;
+                return `The asset ${asset.name} is ${asset.bytes} bytes of ${asset.format}.`;
+            }
             case 'call_ai_memory': {
                 const name = String(args.tool ?? '').trim();
                 if (!name) {

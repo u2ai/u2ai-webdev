@@ -448,6 +448,31 @@ export const defaults = {
     image_magick: true,
     /** Call any CLI of the house with the flags of its own command line. */
     external_cli: true,
+    /** Find an asset in the library of the house. */
+    asset_search: true,
+    /** Take an asset out of the library of the house. */
+    asset_use: true,
+  },
+
+  // --- the library of the assets ---------------------------------------------
+  /**
+   * The library of the assets of the house: the graphics that are already made.
+   *
+   * The library is shared by every system, so it lives in the home of the user and not in
+   * the project. The home of the library is `~/.ai-assets` unless the config or the
+   * environment says otherwise.
+   */
+  assets: {
+    /** The library answers at all. */
+    enabled: true,
+    /** The home of the library; null keeps `~/.ai-assets` (AI_ASSETS_HOME wins). */
+    home: null,
+    /** The tags of a new asset are named by the model, when the model sees the picture. */
+    autoTags: false,
+    /** The model that names the tags; null keeps the text model of the run. */
+    tagModel: null,
+    /** Where the bytes of a new asset go: 'blob' (the library keeps them) or 'external'. */
+    store: 'blob',
   },
 
   // --- the stack the generator writes for ------------------------------------
