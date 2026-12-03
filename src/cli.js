@@ -37,6 +37,7 @@ import { configCommand } from './cli/config.js';
 import { skillsCommand } from './cli/skills.js';
 import { jobsCommand } from './cli/jobs.js';
 import { memoryCommand } from './cli/memory.js';
+import { commandAcp } from './cli/acp.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
@@ -142,6 +143,7 @@ const COMMANDS = Object.freeze({
     jobs: jobsCommand,
     memory: memoryCommand,
     skills: skillsCommand,
+    acp: commandAcp,
 });
 
 /**

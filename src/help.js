@@ -49,6 +49,9 @@ Commands:
                               The permanent memory of the project.
   skills [list|search|show|path|rm]
                               The skill packs of the project, of the home and of the package.
+  acp                         Run the Agent Client Protocol agent: stdio, for an editor.
+                              The editor starts this command and speaks ACP over stdin/stdout;
+                              the tools of the editor reach the model through it.
   ... memory add <text> --as <kind>
                               The kind of a record: fact | convention | decision |
                               preference | pitfall | summary | note.

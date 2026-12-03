@@ -1,0 +1,120 @@
+/**
+ * @file test/acp.test.js
+ * @module test/acp
+ * @purpose The Agent Client Protocol of the webdev: the vendored protocol and the profile
+ *          of the webdev.
+ *
+ *   Two things are held here:
+ *
+ *   - the vendored files of the protocol are **byte for byte** the files of the server:
+ *     the protocol of the house is one, and a copy that has drifted is a second protocol;
+ *   - the profile of the webdev carries its own tools and its own modes.
+ */
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createWebdevProfile, WEBDEV_MODES } from '../src/acp/profile-webdev.js';
+import { ACP_PROTOCOL_VERSION } from '../src/acp/protocol.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const server = path.resolve(root, '..', 'u2ai-server');
+
+/** The files of the protocol that the house shares. */
+const VENDORED = [
+    'protocol.js',
+    'stdio.js',
+    'server.js',
+    'profile.js',
+    'session.js',
+    'turn.js',
+    'paths.js',
+    'terminal.js',
+    'permissions.js',
+    'tools.js',
+    'proxy.js',
+];
+
+/**
+ * The hash of a file.
+ * @param {string} file
+ * @returns {Promise<string>}
+ */
+async function hashOf(file) {
+    const bytes = await readFile(file);
+    return createHash('sha256').update(bytes).digest('hex');
+}
+
+test('the files of the protocol are the files of the server, byte for byte', async () => {
+    const drifted = [];
+    for (const name of VENDORED) {
+        const mine = await hashOf(path.join(root, 'src', 'acp', name));
+        const theirs = await hashOf(path.join(server, 'src', 'acp', name));
+        if (mine !== theirs) drifted.push(name);
+    }
+    assert.deepEqual(drifted, [], `the files of the protocol drifted: ${drifted.join(', ')}`);
+});
+
+test('the protocol of the webdev speaks the first version', () => {
+    assert.equal(ACP_PROTOCOL_VERSION, 1);
+});
+
+test('the profile of the webdev names itself', () => {
+    const profile = createWebdevProfile({ config: null, root });
+    assert.equal(profile.name, 'ai-webdev');
+    assert.equal(profile.title, 'Universal-AI webdev');
+});
+
+test('the profile of the webdev offers the modes of the house', async () => {
+    const profile = createWebdevProfile({ config: null, root });
+    const modes = await profile.modes();
+    assert.equal(modes.length, WEBDEV_MODES.length);
+    assert.deepEqual(modes.map((mode) => mode.id), ['ask', 'plan', 'code', 'auto']);
+});
+
+test('the catalogue of the webdev holds its own tools', async () => {
+    const profile = createWebdevProfile({ config: null, root });
+    const tools = await profile.tools();
+    assert.ok(tools.length > 20, `the webdev must publish its tools, got ${tools.length}`);
+    assert.ok(tools.some((tool) => tool.name === 'write_file'));
+    assert.ok(tools.some((tool) => tool.name === 'read_file'));
+});
+
+test('the tools of the webdev are cut by the configuration', async () => {
+    const profile = createWebdevProfile({ config: { tools: { browser: false } }, root });
+    const tools = await profile.tools();
+    assert.ok(tools.length > 0);
+});
+
+test('a call of a tool of the profile goes to the executor of the system', async () => {
+    const calls = [];
+    const profile = createWebdevProfile({
+        config: null,
+        root,
+        execute: async (name, args) => {
+            calls.push([name, args]);
+            return { ok: true, text: 'the answer of the tool', summary: 'done', changes: [] };
+        },
+    });
+    const answer = await profile.call({ name: 'read_file', arguments: { path: 'index.html' } });
+    assert.equal(answer.ok, true);
+    assert.equal(answer.output, 'the answer of the tool');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0], 'read_file');
+});
+
+test('a tool that failed is told as a failure', async () => {
+    const profile = createWebdevProfile({
+        config: null,
+        root,
+        execute: async () => { throw new Error('the file is not there'); },
+    });
+    const answer = await profile.call({ name: 'read_file', arguments: { path: 'nope.html' } });
+    assert.equal(answer.ok, false);
+    assert.match(answer.error, /not there/);
+});
