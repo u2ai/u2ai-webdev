@@ -37,6 +37,7 @@ const COPIES = [
         entryName: 'ai-webdev-code-mode-worker.js',
         ramdiskImport: '../access/ramdisk.js',
         agentImport: '../shared/code-mode.js',
+        cacheImport: '../shared/code-cache.js',
         depth: ['..', '..'],
     },
     {
@@ -47,6 +48,9 @@ const COPIES = [
         // **Путь к модулю песка у сервера свой.** Он держит общие модули дома в
         // `src/shared/house/`, и его копия агента ссылается именно туда.
         agentImport: '../shared/house/code-mode.js',
+        // **Путь к модулю кеша у сервера свой** — он держит общие модули дома в
+        // `src/shared/house/`, и копия агента ссылается именно туда.
+        cacheImport: '../shared/house/code-cache.js',
         depth: ['..', '..', '..'],
     },
     {
@@ -55,6 +59,7 @@ const COPIES = [
         entryName: 'ai-image-code-mode-worker.js',
         ramdiskImport: '../access/ramdisk.js',
         agentImport: '../shared/code-mode.js',
+        cacheImport: '../shared/code-cache.js',
         depth: ['..', '..'],
     },
     {
@@ -63,6 +68,7 @@ const COPIES = [
         entryName: 'ai-measure-code-mode-worker.js',
         ramdiskImport: '../access/ramdisk.js',
         agentImport: '../shared/code-mode.js',
+        cacheImport: '../shared/code-cache.js',
         depth: ['..', '..'],
         // **Бюджет хода с программой у измерителя свой.** Ход чтения в измерителе
         // беднее: роль читает много мелочей, и уменьшенный бюджет дома (cap / 6.4)
@@ -78,6 +84,7 @@ const COPIES = [
         entryName: 'ai-decompose-code-mode-worker.js',
         ramdiskImport: '../access/ramdisk.js',
         agentImport: '../shared/code-mode.js',
+        cacheImport: '../shared/code-cache.js',
         depth: ['..', '..'],
         // **Бюджет хода с программой у декомпозера свой.** Формула дома (плавная
         // кривая к потолку) даёт декомпозеру вчетверо больше, чем нужно: у него
@@ -177,6 +184,14 @@ function agentDifferences(copy, name = AGENT_MODULE) {
             ownImport,
         ],
     ];
+    // **Путь к модулю кеша.** Он лежит рядом с модулем песка, и у сервера он свой:
+    // общие модули дома у него в `src/shared/house/`.
+    if (name === AGENT_MODULE && copy.cacheImport) {
+        list.push([
+            "import { createCodeCache, codeCacheKey, codeCacheStats } from '../shared/code-cache.js';",
+            `import { createCodeCache, codeCacheKey, codeCacheStats } from '${copy.cacheImport}';`,
+        ]);
+    }
     // Модуль починки программы не знает песка: он только спрашивает модель. У него
     // своих различий нет, и применять к нему путь песка нельзя.
     if (name !== AGENT_MODULE) return [];
