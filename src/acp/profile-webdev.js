@@ -201,6 +201,10 @@ export function createWebdevProfile({
  * The roles of the webdev отвечают по-разному: у одного есть `answer`, у другого —
  * `summary` или `report`. Текст берётся из первого, что есть.
  *
+ * A role that answers with an **object** — the adviser with its `advice`, the planner
+ * with its plan — has no text at all: the answer is in `data`. Без этого редактор
+ * получил бы пустоту: роль отработала, а сказать нечего.
+ *
  * @param {unknown} answer
  * @returns {string}
  * @ai.hint pure
@@ -210,6 +214,14 @@ function answerOf(answer) {
     for (const field of ['answer', 'summary', 'report', 'text', 'note']) {
         const value = answer[field];
         if (typeof value === 'string' && value.trim()) return value;
+    }
+    // The ответ объектом: он и есть ответ. The читатель видит его как текст.
+    if (answer.data && typeof answer.data === 'object') {
+        try {
+            return JSON.stringify(answer.data, null, 2);
+        } catch {
+            return '';
+        }
     }
     return '';
 }
