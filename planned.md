@@ -3803,6 +3803,24 @@ step-1 ─┬─ step-2 ─┬─ step-3 ─┬─ step-4 ─┬─ step-5
 8. **Пуш не делаем.** Remote настроен, но репозиторий остаётся локальным, как и
    у `u2ai-decomposer`, `u2ai-images` и `u2ai-measurer`.
 
+### step-23 — Webdev отдаёт картинку промпта модели
+
+> **Повод:** профиль webdev клал части промпта в запрос **как есть** — это блоки
+> протокола (`{type: 'image', mimeType, data}`), а не части Responses API. Модель их
+> не понимала. И ещё: роль режима `ask` была `suggester`, а такой роли в webdev нет —
+> режим падал с «Неизвестная роль: suggester».
+
+- [x] **Протокол:** `src/acp/protocol.js` и `src/acp/turn.js` — вендоренные файлы
+      сервера, **побайтово**: мост `acpInputPart` / `acpInputParts`
+- [x] `src/acp/profile-webdev.js` — `ask()` превращает блоки редактора в части модели
+- [x] `src/acp/profile-webdev.js` — роль режима `ask` — **`advisor`** (роли `suggester`
+      в webdev нет)
+- [x] `src/shared/vision.js` — слова дома о картинках; подключены к `buildInstructions`:
+      каждая роль знает, что data URL — это картинка
+- [x] `test/acp.test.js` — картинка в теле запроса модели, ACP-блок в запрос не попадает
+- [x] Проверка: `npm test` — 1128 тестов, 1128 проходят, 0 падений; вендоринг
+      синхронизирован
+
 ---
 
 ## 4. Правила работы
