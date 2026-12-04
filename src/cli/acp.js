@@ -21,6 +21,7 @@
 
 import { createAcpServer } from '../acp/server.js';
 import { createSessionStore } from '../acp/session.js';
+import { createAcpHouse } from '../acp/house.js';
 import { startAcpStdio } from '../acp/stdio.js';
 import { createWebdevProfile } from '../acp/profile-webdev.js';
 
@@ -42,9 +43,22 @@ export async function commandAcp(ctx = {}) {
         model: ctx.flags?.model ?? null,
     });
 
+    const house = createAcpHouse({ root: cwd });
+
     const sessions = createSessionStore({
         root: cwd,
         cwd,
+        // The сессия знает свой закон дома: состояние, история и подпись контракта.
+        state: async (session, { status }) => {
+            await house.writeState(session, { status });
+        },
+        history: async (session, entry) => {
+            await house.writeHistory(session, entry);
+        },
+        // The сессия поднимается с диска: состояние и история приходят из закона
+        // проекта.
+        restore: async (session) => await house.readState(session),
+        readHistory: async (session) => await house.readHistory(session),
         modes: async () => profile.modes(),
     });
 
