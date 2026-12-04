@@ -118,3 +118,31 @@ test('a tool that failed is told as a failure', async () => {
     assert.equal(answer.ok, false);
     assert.match(answer.error, /not there/);
 });
+
+test('the picture of the prompt reaches the body of the request of the model', async () => {
+    const bodies = [];
+    const client = {
+        config: { model: 'test-model' },
+        responses: {
+            async create(body) {
+                bodies.push(body);
+                return { output: [], output_text: 'I see a picture.', status: 'completed' };
+            },
+        },
+    };
+    const profile = createWebdevProfile({ config: null, root, client });
+    await profile.ask({
+        prompt: 'What is on the picture?',
+        // The блок редактора — в форме протокола.
+        parts: [{ type: 'image', mimeType: 'image/png', data: 'AAAA' }],
+        session: { mode: 'ask' },
+    });
+    assert.ok(bodies.length >= 1, 'the role must ask the model');
+    // The картинка — в теле запроса, а не ACP-блок в тексте.
+    const content = bodies[0].input[0].content;
+    const image = content.find((part) => part.type === 'input_image');
+    assert.ok(image, 'the request must carry the picture');
+    assert.match(image.image_url, /^data:image\/png;base64,/);
+    // The блок протокола не должен попасть в запрос как есть.
+    assert.ok(!content.some((part) => part.type === 'image'));
+});

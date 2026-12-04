@@ -35,6 +35,7 @@
 
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
 import { assetPart, scrubDataUrls, sniffType } from '../shared/data-urls.js';
+import { VISION_INSTRUCTIONS } from '../shared/vision.js';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveInside } from '../agent/paths.js';
@@ -751,6 +752,10 @@ export async function buildInstructions({ role, config = {}, context = {}, root 
     // The brief of the context of the run: what this run already knows.
     const brief = typeof runContext?.brief === 'function' ? runContext.brief() : '';
     if (brief) parts.push({ id: 'brief', text: brief });
+
+    // The слова дома о картинках: без них модель считает data URL шумом. The роль, которая
+    // смотрит на страницу, должна знать, что картинка уже приложена как картинка.
+    parts.push({ id: 'vision', text: VISION_INSTRUCTIONS });
 
     return contextBlocks(parts).map((part) => part.text).join('\n\n');
 }

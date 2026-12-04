@@ -24,6 +24,7 @@
 
 import { toolSpecs } from '../agent/tool-specs.js';
 import { createProfile } from './profile.js';
+import { acpInputParts } from './protocol.js';
 
 /**
  * The modes of the webdev: the ways the agent may work.
@@ -49,11 +50,15 @@ export const WEBDEV_MODES = Object.freeze([
  * The role of the webdev behind each mode of the protocol.
  *
  * The mode says how the agent works; the role says **who** works. The roles of the webdev
- * are its own — `suggester`, `architect`, `coder`, `styler`, `reviewer` — and the mode
- * picks one of them.
+ * are its own — `advisor`, `architect`, `coder`, `reviewer` — and the mode picks one of
+ * them.
+ *
+ * The role of the mode `ask` is the **advisor**: it reads the project and answers. The
+ * name `suggester` was left here from the first draft of the profile, and no such role
+ * exists in the webdev — the mode `ask` fell with «Неизвестная роль: suggester».
  */
 const ROLE_OF_MODE = Object.freeze({
-    ask: 'suggester',
+    ask: 'advisor',
     plan: 'architect',
     code: 'coder',
     auto: 'architect',
@@ -165,7 +170,10 @@ export function createWebdevProfile({
             config: config ?? {},
             role,
             input: String(prompt ?? ''),
-            parts,
+            // The части промпта — в форме модели. The мост живёт в протоколе:
+            // `acpInputParts` превращает блок редактора в `input_image` или
+            // `input_text`, и роль видит картинку как картинку.
+            parts: acpInputParts(parts),
             root: session?.cwd ?? root,
             env: process.env,
             toolset: null,
