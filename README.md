@@ -2079,8 +2079,27 @@ it is:
 | What was in the text | What goes into the request |
 |---|---|
 | `data:image/png;base64,…` | an image part (`input_image`) — the model sees the picture |
+| `data:image/svg+xml;base64,…` | a **text part** with the document itself — SVG is XML, and a model cannot draw from an SVG given as an image |
 | `data:application/pdf;base64,…` | a file part (`input_file`, `file_data` in base64) |
 | `data:text/plain,…` | a text part (`input_text`) |
+
+And three rules that keep the context clean:
+
+- **The same bytes come back once.** A picture that is in the text twice — the answer of a
+  tool names it, the log repeats it — is **one** picture for the model. The second mention
+  becomes a reference to the first, and the request does not grow. The key of the sameness
+  is the bytes (sha256), not the spelling of the data URL.
+- **The noise is replaced by a note.** A font in base64, an inline source-map, a piece of
+  CSS — the model reads none of it, and the context pays for every byte:
+
+  ```text
+  [inline font/woff2 omitted: 650 B of base64 — the model does not read it]
+  ```
+
+- **The huge assets are replaced by a note.** An asset over four megabytes is named and
+  measured instead of being sent.
+
+A picture is **not** noise: the model sees it, and it is worth every byte.
 
 **The name of the caller is a claim, the bytes are the fact.** The house looks at the payload
 before it decides: a picture that came as `application/octet-stream` is a picture, a JSON that
