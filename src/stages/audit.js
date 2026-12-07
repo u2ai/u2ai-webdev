@@ -26,7 +26,7 @@
  */
 
 import { runRole, resolveRole } from '../roles/index.js';
-import { getModelProfile } from '../model/profiles.js';
+import { getModelProfile } from '@u2ai/shared/model';
 import { architectureText } from './architect.js';
 import { stylesOf } from './style-entry.js';
 import { readBuild } from './build.js';

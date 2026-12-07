@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { buildResponsesBody, parseResponse, extractToolCalls } from '../src/openai/responses.js';
-import { getModelProfile, maxOutputFor, writeBudgetFor, MODEL_PROFILES, snapEffort } from '../src/model/profiles.js';
+import { getModelProfile, maxOutputFor, writeBudgetFor, MODEL_PROFILES, snapEffort } from '@u2ai/shared/model';
 import { fallbackChain } from '../src/openai/fallback.js';
 import { defaults } from '../src/config/defaults.js';
 

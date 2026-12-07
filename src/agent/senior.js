@@ -26,7 +26,7 @@
  */
 
 import { parseResponse, textPart } from '../openai/responses.js';
-import { getModelProfile, maxOutputFor, snapEffort } from '../model/profiles.js';
+import { getModelProfile, maxOutputFor, snapEffort } from '@u2ai/shared/model';
 
 /** The name of the tool of the dialogue with the senior. */
 export const SENIOR_TOOL_NAME = 'ask_senior';

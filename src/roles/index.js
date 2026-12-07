@@ -52,7 +52,7 @@ import { codeModeInstruction, codeModeBudgetFor } from '../agent/code-mode.js';
 import { askSenior } from '../agent/senior.js';
 import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 import { effortFor, kindEffortFor } from '../agent/pace.js';
-import { getModelProfile, maxOutputFor, snapEffort, writeBudgetFor } from '../model/profiles.js';
+import { getModelProfile, maxOutputFor, snapEffort, writeBudgetFor } from '@u2ai/shared/model';
 import { familyOf, rankPath, resolveModelRef } from '../model/refs.js';
 import { houseModelRef } from '../model/trust.js';
 import { stageForRole } from '../stages/roles.js';

@@ -23,7 +23,7 @@ import { toolSpecs } from '../src/agent/tool-specs.js';
 import { createToolset } from '../src/agent/tools.js';
 import { createClient } from '../src/openai/client.js';
 import { defaults } from '../src/config.js';
-import { getModelProfile, maxOutputFor, writeBudgetFor } from '../src/model/profiles.js';
+import { getModelProfile, maxOutputFor, writeBudgetFor } from '@u2ai/shared/model';
 import { codeModeBudgetFor, codeModeInstruction } from '../src/agent/code-mode.js';
 import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 

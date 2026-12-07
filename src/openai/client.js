@@ -23,7 +23,7 @@ import {
 } from './chat.js';
 import { buildResponsesBody } from './responses.js';
 import { createApiLogger, redactBody } from './log.js';
-import { getModelProfile, snapEffort } from '../model/profiles.js';
+import { getModelProfile, snapEffort } from '@u2ai/shared/model';
 import { resolveModelRef } from '../model/refs.js';
 
 /** Statuses worth another try on the same backend. */

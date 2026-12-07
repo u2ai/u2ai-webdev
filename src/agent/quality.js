@@ -18,7 +18,7 @@
  */
 
 import { parseResponse } from '../openai/responses.js';
-import { maxOutputFor } from '../model/profiles.js';
+import { maxOutputFor } from '@u2ai/shared/model';
 import JSON5 from 'json5';
 
 /** The verdicts of a review. */
