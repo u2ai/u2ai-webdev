@@ -30,7 +30,7 @@ import { collectAssetFiles, readProjectInstructions } from './assets.js';
 import { findReferences } from './references.js';
 import { findInput, findContractInput, inputCandidates } from './candidates.js';
 import { stockInstructions, structureText } from '../config/instructions.js';
-import { encodeForModel } from '../shared/model-format.js';
+import { encodeForModel } from '@u2ai/shared/model-format';
 
 /**
  * A block of data for the model, in the format that is most advantageous.

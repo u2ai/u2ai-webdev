@@ -22,7 +22,7 @@
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { writeFileAtomic, workDir } from '../shared/house.js';
+import { writeFileAtomic, workDir } from '@u2ai/shared/house';
 
 /**
  * The id of a run: the date and the time of the start.

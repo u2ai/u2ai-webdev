@@ -18,7 +18,7 @@
 
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
-import { houseDir, writeFileAtomic } from '../shared/house.js';
+import { houseDir, writeFileAtomic } from '@u2ai/shared/house';
 import { fidelityContract, effectiveFidelity, fidelityInstructions } from './fidelity.js';
 import { platformInstructions, resolvePlatform } from './platform.js';
 import {

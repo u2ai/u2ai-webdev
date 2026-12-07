@@ -20,7 +20,7 @@
 import path from 'node:path';
 import { cp, mkdir, readFile, rm, stat, symlink } from 'node:fs/promises';
 import { openRegistry } from '../registry.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 import { UsageError } from './errors.js';
 
 /**

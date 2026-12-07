@@ -12,7 +12,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { defaults } from './defaults.js';
 import { isRecord, deepMerge } from './merge.js';
 import { KiB } from './constants.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 const MAX_PLACEHOLDER_DEPTH = 8;
 const PLACEHOLDER = /\{\{\s*(env|file|fs)\s*:\s*([^}]+?)\s*\}\}/g;

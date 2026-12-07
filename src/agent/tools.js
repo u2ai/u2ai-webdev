@@ -39,7 +39,7 @@ import { guidanceSearchText, guidanceRetrieveText, GUIDANCE_SOURCE } from './gui
 import { runProgram as runProgramIn, BLOCKING_COMMANDS, PRODUCTION_BUILDS } from './programs.js';
 import { createCodeModeRunner } from './code-mode.js';
 import { repairProgram } from './code-repair.js';
-import { declarationText, codeFilesOf } from './code-span.js';
+import { declarationText, codeFilesOf } from '@u2ai/shared/code-span';
 import { pictureExtension, contentLooksLikePicture, vectorExtension } from './syntax.js';
 import { validateSvg } from '../vector/svg.js';
 import { inScope as inScopeOf } from '../stages/scope.js';
@@ -48,15 +48,15 @@ import { compareWithReference } from './image-compare.js';
 import { pictureSizes, formatSize } from './image-size.js';
 import { firstPageId } from './devtools.js';
 import { isInside, resolveInside } from './paths.js';
-import { accessFacilities, accessFacilityDescriptions } from '../access/facility.js';
+import { accessFacilities, accessFacilityDescriptions } from '@u2ai/shared/facility';
 import { createAccess } from '../access/index.js';
 import { assetTools } from '../assets/tools.js';
-import { encodeForModel } from '../shared/model-format.js';
+import { encodeForModel } from '@u2ai/shared/model-format';
 import { findChromium, findEgo, resolveEngine, screenshotPage, startStaticServer } from './browser.js';
 import { ensurePage } from '../stages/dev-server.js';
 import { shootPage } from '../stages/vision.js';
 import { findMeasurement } from '../inputs/measured.js';
-import { sniffType, isTextBytes } from '../shared/data-urls.js';
+import { sniffType, isTextBytes } from '@u2ai/shared/data-urls';
 import {
     FAMILY_CLIS,
     FAMILY_ROOT,

@@ -36,10 +36,7 @@
   "scripts": {
     "start": "node bin/ai-webdev.js",
     "test": "node --test --test-timeout=60000 --import ./test/offline-guard.js \"test/*.test.js\"",
-    "check": "node scripts/check-syntax.mjs",
-    "sync:code-mode": "node scripts/sync-code-mode.mjs",
-    "sync:access": "node scripts/sync-access.mjs",
-    "sync:shared": "node scripts/sync-shared.mjs"
+    "check": "node scripts/check-syntax.mjs"
   },
   "files": [
     "bin",
@@ -74,7 +71,8 @@
     "pngjs": "^7.0.0",
     "sharp": "^0.35.6",
     "terminal-kit": "^3.1.4",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "@u2ai/shared": "file:../u2ai-shared"
   },
   "optionalDependencies": {
     "@imagemagick/magick-wasm": "^0.0.46",

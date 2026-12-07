@@ -34,8 +34,8 @@
  */
 
 import { parseResponse, textPart, imagePart } from '../openai/responses.js';
-import { assetPart, scrubDataUrls, sniffType } from '../shared/data-urls.js';
-import { VISION_INSTRUCTIONS } from '../shared/vision.js';
+import { assetPart, scrubDataUrls, sniffType } from '@u2ai/shared/data-urls';
+import { VISION_INSTRUCTIONS } from '@u2ai/shared/vision';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { resolveInside } from '../agent/paths.js';
@@ -44,13 +44,13 @@ import { buildSkillInstructions, discoverSkills, skillsForRole } from '../agent/
 import { documentationFor, documentationForRole } from '../agent/docs.js';
 import { sourcesBlock, sourcesBlockFor } from '../agent/sources.js';
 import { standardsForKind, skillsForRole as skillsFor, contextBlocks } from './context-fit.js';
-import { outputFormatFor } from '../shared/model-format.js';
+import { outputFormatFor } from '@u2ai/shared/model-format';
 import { createToolset } from '../agent/tools.js';
 import { toolSpecs as buildToolSpecs } from '../agent/tool-specs.js';
 import { createSubagentSpawner, subagentGateNote } from '../agent/subagent.js';
 import { codeModeInstruction, codeModeBudgetFor } from '../agent/code-mode.js';
 import { askSenior } from '../agent/senior.js';
-import { accessFacilityDescriptions } from '../access/facility.js';
+import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 import { effortFor, kindEffortFor } from '../agent/pace.js';
 import { getModelProfile, maxOutputFor, snapEffort, writeBudgetFor } from '../model/profiles.js';
 import { familyOf, rankPath, resolveModelRef } from '../model/refs.js';

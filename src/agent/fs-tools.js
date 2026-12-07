@@ -19,7 +19,7 @@ import { readFile, mkdir, stat, lstat, readdir, unlink, copyFile, cp, open } fro
 import { resolveInside, isInside, isForbiddenDirName, isProtectedFileName, NOISY_DIRS } from './paths.js';
 import { formatBytes } from '../util/text.js';
 import { saveProjectBackup } from './project-backup.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 

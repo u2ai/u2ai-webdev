@@ -32,7 +32,7 @@
 import path from 'node:path';
 import { mkdir, readFile, readdir, stat } from 'node:fs/promises';
 import { workRoot, sanitizeId } from '../stages/workspace.js';
-import { workRel, writeFileAtomic } from '../shared/house.js';
+import { workRel, writeFileAtomic } from '@u2ai/shared/house';
 
 /** Имя карты внутри каталога прогона. */
 export const RUN_MAP_FILE = 'map.json';

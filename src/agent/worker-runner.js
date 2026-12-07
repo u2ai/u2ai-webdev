@@ -36,9 +36,9 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runWorkerCycle, spawnWorker, workerMain, workerEntry } from '../shared/worker.js';
+import { runWorkerCycle, spawnWorker, workerMain, workerEntry } from '@u2ai/shared/worker';
 import { normalizeWebSpec, runWebCycle } from './worker.js';
-import { createSharedBlock, sharedAvailable } from '../shared/shared.js';
+import { createSharedBlock, sharedAvailable } from '@u2ai/shared/shared';
 
 /** The entry of the worker of the webdev system. */
 export const WEB_WORKER_ENTRY = path.resolve(
@@ -159,5 +159,5 @@ export async function createWebWorker({ data = null, port = null } = {}) {
     return await workerMain({ data, port, run: runWebCycle });
 }
 
-export { workerEntry } from '../shared/worker.js';
+export { workerEntry } from '@u2ai/shared/worker';
 export { WEB_TOOLS, normalizeWebSpec, runWebCycle } from './worker.js';

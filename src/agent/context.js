@@ -30,7 +30,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { workRoot, sanitizeId } from '../stages/workspace.js';
-import { workRel, writeFileAtomic } from '../shared/house.js';
+import { workRel, writeFileAtomic } from '@u2ai/shared/house';
 import { openMemory } from './memory.js';
 
 /** Имя каталога контекста внутри каталога прогона. */

@@ -24,8 +24,8 @@ import {
     uniformity,
     isStructured,
     fieldsOf,
-} from '../src/shared/formats.js';
-import { encodeForModel, parseFromModel, formatHint, outputFormatFor } from '../src/shared/model-format.js';
+} from '@u2ai/shared/formats';
+import { encodeForModel, parseFromModel, formatHint, outputFormatFor } from '@u2ai/shared/model-format';
 
 const SAMPLES = {
     json: '{"a":1,"b":[1,2],"c":{"d":"e"}}',

@@ -25,7 +25,7 @@ import { createClient } from '../src/openai/client.js';
 import { defaults } from '../src/config.js';
 import { getModelProfile, maxOutputFor, writeBudgetFor } from '../src/model/profiles.js';
 import { codeModeBudgetFor, codeModeInstruction } from '../src/agent/code-mode.js';
-import { accessFacilityDescriptions } from '../src/access/facility.js';
+import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 
 /**
  * The quarter of the cap of the model that answers the role.

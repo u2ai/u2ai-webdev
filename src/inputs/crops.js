@@ -21,7 +21,7 @@
 import path from 'node:path';
 import { readdir, stat } from 'node:fs/promises';
 import { NOISY_DIRS, toPosix } from '../agent/paths.js';
-import { HOUSE_WORK } from '../shared/house.js';
+import { HOUSE_WORK } from '@u2ai/shared/house';
 
 /**
  * The name of a crop: the file name without the extension.

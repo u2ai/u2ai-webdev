@@ -51,7 +51,7 @@ import { parseMeasurements } from '../inputs/measurements.js';
 import { measuredCrops } from '../inputs/measuredCrops.js';
 import { runBridge, bridgeEnabled } from '../agent/bridges.js';
 import { runFile, writeJsonFile, readJsonFile } from './workspace.js';
-import { workRel } from '../shared/house.js';
+import { workRel } from '@u2ai/shared/house';
 
 /** The file of the run that holds the prepared pictures. */
 export const PICTURES_FILE = 'pictures.json';

@@ -7,7 +7,7 @@ import os from 'node:os';
 
 import { runWebWorker, spawnWebWorker } from '../src/agent/worker-runner.js';
 import { normalizeWebSpec, runWebCycle, WEB_TOOLS } from '../src/agent/worker.js';
-import { createSharedBlock, readSharedBlock } from '../src/shared/shared.js';
+import { createSharedBlock, readSharedBlock } from '@u2ai/shared/shared';
 
 /**
  * The API of the test: the worker of the webdev system talks to it over the network,

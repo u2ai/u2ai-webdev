@@ -25,7 +25,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { createLineReader } from '../shared/child-log.js';
+import { createLineReader } from '@u2ai/shared/child-log';
 import { FAMILY_CLIS, FAMILY_ROOT, familyCandidates, resolveFamilyCli } from './cli-family.js';
 
 /** The root of this package: the sibling packages are looked up next to it. */

@@ -31,7 +31,7 @@
 
 import path from 'node:path';
 import { mkdir, readFile, writeFile, readdir } from 'node:fs/promises';
-import { createRamdiskFileSystem } from '../access/ramdisk.js';
+import { createRamdiskFileSystem } from '@u2ai/shared/ramdisk';
 
 /** The name of the directory of the memory of the run, inside the run directory. */
 export const RUN_MEMORY_DIR = 'memory';

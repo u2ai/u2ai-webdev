@@ -33,7 +33,7 @@ import {
     workRel,
     writeFileAtomic,
     writeManifest,
-} from '../src/shared/house.js';
+} from '@u2ai/shared/house';
 import { runDirectory, runFile, workRoot } from '../src/stages/workspace.js';
 import { publishRun } from '../src/stages/publish.js';
 import { findContractInput } from '../src/inputs/candidates.js';

@@ -26,7 +26,7 @@ import path from 'node:path';
 import { mkdir, readFile, stat } from 'node:fs/promises';
 import { isInside, toPosix } from '../agent/paths.js';
 import { detectImageMime, imageSize } from '../inputs/assets.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The size of a picture is read by the house: `inputs/assets.js` keeps the helper. */
 export { imageSize };

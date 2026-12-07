@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp, rm, writeFile, mkdir, readFile } from 'node:fs/promises';
 
-import { findDeclaration, declarationText, symbolsOf, codeFilesOf } from '../src/agent/code-span.js';
+import { findDeclaration, declarationText, symbolsOf, codeFilesOf } from '@u2ai/shared/code-span';
 import { createToolset } from '../src/agent/tools.js';
 import { TOOL_SPECS, toolSpecs } from '../src/agent/tool-specs.js';
 import { defaults } from '../src/config.js';

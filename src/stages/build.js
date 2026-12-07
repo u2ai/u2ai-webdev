@@ -39,7 +39,7 @@ import { runProgram } from '../agent/programs.js';
 import { findSass, firstError, styleReferences, missingStyleReferences, partialName } from '../agent/syntax.js';
 import { bundledProject, importSpecifier } from './style-entry.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 export { styleReferences };
 

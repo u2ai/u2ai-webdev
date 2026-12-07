@@ -79,15 +79,15 @@ export * from './openai/client.js';
 export * from './openai/responses.js';
 export * from './model/profiles.js';
 export * from './model/trust.js';
-export * from './shared/house.js';
-export * from './shared/child-log.js';
+export * from '@u2ai/shared/house';
+export * from '@u2ai/shared/child-log';
 
 // --- the shared memory, the protocol, the worker and the ramdisk of the house -------------
-export * from './shared/shared.js';
-export * from './shared/protocol.js';
-export * from './shared/worker.js';
-export * from './access/ramdisk.js';
-export * from './shared/code-mode.js';
+export * from '@u2ai/shared/shared';
+export * from '@u2ai/shared/protocol';
+export * from '@u2ai/shared/worker';
+export * from '@u2ai/shared/ramdisk';
+export * from '@u2ai/shared/code-mode';
 export * from './agent/code-mode.js';
 export * from './agent/memory.js';
 export * from './agent/worker.js';

@@ -27,7 +27,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defaultHome, homeJobsDir } from '../config/paths.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The states of a job. */
 export const JOB_STATUSES = Object.freeze(['running', 'done', 'failed', 'cancelled']);

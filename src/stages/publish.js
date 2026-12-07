@@ -19,7 +19,7 @@
  * @ai.hint io
  */
 
-import { HOUSE_SYSTEMS, publish } from '../shared/house.js';
+import { HOUSE_SYSTEMS, publish } from '@u2ai/shared/house';
 
 /**
  * Publish what the run made.

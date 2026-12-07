@@ -24,7 +24,7 @@ import {
     accessFacilityCatalog,
     accessFacilityDescriptions,
     ACCESS_FACILITY_NAMES,
-} from '../src/access/facility.js';
+} from '@u2ai/shared/facility';
 import { createAccess } from '../src/access/index.js';
 
 /**
@@ -186,7 +186,10 @@ test('the program of Code Mode runs a command of the project', async () => {
 test('the access of the run refuses a path that leaves the project', async () => {
     const { root, cleanup } = await scratch();
     try {
-        const access = accessFacilities({ root });
+        // **The access comes from the package.** The shared package knows the *calls* of
+        // the access, and the package knows how the files are opened — so the access is
+        // given here, and the rules of the paths are the rules of that access.
+        const access = accessFacilities({ root, access: createAccess({ root }) });
         // The rules of the paths are the rules of the access: a path may not leave the
         // root, and a secret is never touched.
         await assert.rejects(

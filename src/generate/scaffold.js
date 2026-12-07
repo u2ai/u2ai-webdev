@@ -22,7 +22,7 @@
 import path from 'node:path';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { ENUMS } from '../config/constants.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 import { skeletonFiles } from './skeleton.js';
 
 /** The kinds of a generation task. */

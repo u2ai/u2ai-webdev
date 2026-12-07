@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
-import { runCodeModeWorker } from '../src/shared/code-mode.js';
+import { runCodeModeWorker } from '@u2ai/shared/code-mode';
 
 /**
  * The directory of the bin of this package.

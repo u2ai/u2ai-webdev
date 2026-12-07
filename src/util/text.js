@@ -12,7 +12,7 @@
  */
 
 import JSON5 from 'json5';
-import { parseData } from '../shared/formats.js';
+import { parseData } from '@u2ai/shared/formats';
 
 /**
  * UTF-8 byte length of a string, or of its JSON form.

@@ -33,7 +33,7 @@ import { skeletonFiles } from '../generate/skeleton.js';
 import { runProgram, BLOCKING_COMMANDS } from '../agent/programs.js';
 import { architectureText } from './architect.js';
 import { runId, runFile, writeJsonFile, readJsonFile } from './workspace.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 /** The name of the file of the setup inside the directory of the run. */
 export const SETUP_FILE = 'setup.json';

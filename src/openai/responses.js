@@ -9,10 +9,10 @@
  * @ai.hint pure
  */
 import { normalizeUsage, outputText, refusalText } from './api.js';
-import { MAX_ASSET_BYTES, assetPart, scrubDataUrls, scrubItems } from '../shared/data-urls.js';
+import { MAX_ASSET_BYTES, assetPart, scrubDataUrls, scrubItems } from '@u2ai/shared/data-urls';
 import JSON5 from 'json5';
-import { parseData } from '../shared/formats.js';
-import { formatHint } from '../shared/model-format.js';
+import { parseData } from '@u2ai/shared/formats';
+import { formatHint } from '@u2ai/shared/model-format';
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const textOf = (value) => (typeof value === 'string' ? value : '');

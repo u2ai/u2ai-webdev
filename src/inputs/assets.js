@@ -21,7 +21,7 @@
 import path from 'node:path';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { NOISY_DIRS, toPosix } from '../agent/paths.js';
-import { HOUSE_ASSETS, HOUSE_DIR, HOUSE_WORK } from '../shared/house.js';
+import { HOUSE_ASSETS, HOUSE_DIR, HOUSE_WORK } from '@u2ai/shared/house';
 
 /** The extensions of the pictures the CLI reads. */
 export const IMAGE_EXTENSIONS = Object.freeze([

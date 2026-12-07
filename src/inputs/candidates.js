@@ -19,7 +19,7 @@
 import path from 'node:path';
 import { readFile, stat } from 'node:fs/promises';
 import { defaults } from '../config/defaults.js';
-import { findGenerated } from '../shared/house.js';
+import { findGenerated } from '@u2ai/shared/house';
 
 /**
  * The candidates of one input: the value of the config comes first, the defaults come

@@ -21,7 +21,7 @@
 
 import { createColors } from './colors.js';
 import { sanitizeText } from './stdio.js';
-import { formatBridgeLine } from '../shared/child-log.js';
+import { formatBridgeLine } from '@u2ai/shared/child-log';
 import { createInputChannel } from './input.js';
 
 /** The symbols of the status lines. */

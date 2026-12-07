@@ -14,7 +14,7 @@ import path from 'node:path';
 import { readdir, readFile, mkdir, stat, open } from 'node:fs/promises';
 import { NOISY_DIRS, isProtectedFileName, isForbiddenDirName } from './paths.js';
 import { extractSymbols, mayHaveImports, resolveImports } from './map-scan.js';
-import { houseDir, writeFileAtomic } from '../shared/house.js';
+import { houseDir, writeFileAtomic } from '@u2ai/shared/house';
 
 const TEXT_CACHE_BYTES = 32 * 1024 * 1024;
 const MAX_INDEX_BYTES = 1024 * 1024;

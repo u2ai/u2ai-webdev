@@ -18,7 +18,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { resolveInside } from './paths.js';
 import { formatBytes } from '../util/text.js';
 import { iconName, iconSetConfig, iconUrl, ICON_SET_NAMES } from './icon-sets.js';
-import { writeFileAtomic } from '../shared/house.js';
+import { writeFileAtomic } from '@u2ai/shared/house';
 
 const MAX_FONT_BYTES = 32 * 1024 * 1024;
 const MAX_ICON_BYTES = 2 * 1024 * 1024;
