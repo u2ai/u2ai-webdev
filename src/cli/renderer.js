@@ -20,7 +20,7 @@
  */
 
 import { createColors } from './colors.js';
-import { sanitizeText } from './stdio.js';
+import { sanitizeText } from '@u2ai/shared/cli-stdio';
 import { formatBridgeLine } from '@u2ai/shared/child-log';
 import { createInputChannel } from './input.js';
 

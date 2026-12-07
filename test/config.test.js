@@ -25,7 +25,7 @@ import {
     homeConfigFile,
     defaultHome,
 } from '../src/config/index.js';
-import { deepMerge, getPath, setPath, isRecord } from '../src/config/merge.js';
+import { deepMerge, getPath, setPath, isRecord } from '@u2ai/shared/config-merge';
 import { readConfigFile, writeConfigFile, expandPlaceholders, mergeSources } from '../src/config/parser.js';
 import { fromEnv, envConfigPath } from '../src/config/env.js';
 

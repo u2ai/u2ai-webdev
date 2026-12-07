@@ -10,8 +10,8 @@
  */
 
 import { clearLine, createInterface, cursorTo, moveCursor } from 'node:readline';
-import { sanitizeText } from './stdio.js';
-import { createInputState } from './input-state.js';
+import { sanitizeText } from '@u2ai/shared/cli-stdio';
+import { createInputState } from '@u2ai/shared/cli-input-state';
 
 const STAGE_TITLES = Object.freeze({
     collect: 'Collect context', scan: 'Scan', plan: 'Plan', pictures: 'Prepare pictures',

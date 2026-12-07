@@ -14,7 +14,7 @@ import path from 'node:path';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 
 import { ROLES, ROLE_NAMES, resolveRole, readOnlyOperation, roleSchema, buildInstructions, runRole, roleReason, pictureParts } from '../src/roles/index.js';
-import { createInputState } from '../src/cli/input-state.js';
+import { createInputState } from '@u2ai/shared/cli-input-state';
 import { runStepStage } from '../src/stages/step.js';
 import { WEB_DEVELOPMENT, webDevelopment } from '../src/roles/web-development.js';
 import { chunkText, chunksFor } from '../src/roles/chunks.js';
@@ -24,7 +24,7 @@ import { createToolset } from '../src/agent/tools.js';
 import { createClient } from '../src/openai/client.js';
 import { defaults } from '../src/config.js';
 import { getModelProfile, maxOutputFor, writeBudgetFor } from '@u2ai/shared/model';
-import { codeModeBudgetFor, codeModeInstruction } from '../src/agent/code-mode.js';
+import { codeModeBudgetFor, codeModeInstruction } from '@u2ai/shared/agent-code-mode';
 import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 
 /**

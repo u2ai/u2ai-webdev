@@ -1,29 +1,31 @@
 /**
  * @file test/acp.test.js
  * @module test/acp
- * @purpose The Agent Client Protocol of the webdev: the vendored protocol and the profile
- *          of the webdev.
+ * @purpose Tests of the Agent Client Protocol of the webdev: the protocol of the house and
+ *          the profile of the webdev.
  *
  *   Two things are held here:
  *
- *   - the vendored files of the protocol are **byte for byte** the files of the server:
- *     the protocol of the house is one, and a copy that has drifted is a second protocol;
+ *   - the protocol of the house is **one**: it lives in the shared package, and the
+ *     packages take it from there. The test checks that the protocol did not come apart —
+ *     the files of the protocol are the files of the shared package, and the copies that
+ *     the packages used to keep are gone;
  *   - the profile of the webdev carries its own tools and its own modes.
  */
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createWebdevProfile, WEBDEV_MODES } from '../src/acp/profile-webdev.js';
-import { ACP_PROTOCOL_VERSION } from '../src/acp/protocol.js';
+import { ACP_PROTOCOL_VERSION } from '@u2ai/shared/acp-protocol';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const server = path.resolve(root, '..', 'u2ai-server');
+const shared = path.resolve(root, '..', 'u2ai-shared', 'src', 'acp');
 
 /** The files of the protocol that the house shares. */
 const VENDORED = [
@@ -50,14 +52,20 @@ async function hashOf(file) {
     return createHash('sha256').update(bytes).digest('hex');
 }
 
-test('the files of the protocol are the files of the server, byte for byte', async () => {
-    const drifted = [];
+test('the protocol of the house is one, and it lives in the shared package', async () => {
+    // The files of the protocol are there, in the shared package.
     for (const name of VENDORED) {
-        const mine = await hashOf(path.join(root, 'src', 'acp', name));
-        const theirs = await hashOf(path.join(server, 'src', 'acp', name));
-        if (mine !== theirs) drifted.push(name);
+        const there = await stat(path.join(shared, name)).then((info) => info.isFile()).catch(() => false);
+        assert.ok(there, `the shared package has ${name}`);
     }
-    assert.deepEqual(drifted, [], `the files of the protocol drifted: ${drifted.join(', ')}`);
+    // **The copy in the package is gone.** A copy that has drifted is a second protocol,
+    // and the whole point of the shared package is that there is one.
+    for (const name of VENDORED) {
+        const mine = await stat(path.join(root, 'src', 'acp', name))
+            .then(() => true)
+            .catch(() => false);
+        assert.equal(mine, false, `the webdev still keeps its own copy of ${name}`);
+    }
 });
 
 test('the protocol of the webdev speaks the first version', () => {

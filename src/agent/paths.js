@@ -17,7 +17,7 @@ import {
     toPosix,
     isInside,
     resolveInside as resolveInsideBase,
-} from '../access/paths.js';
+} from '@u2ai/shared/access-paths';
 
 export { NOISY_DIRS, isProtectedFileName, isForbiddenDirName, toPosix, isInside };
 

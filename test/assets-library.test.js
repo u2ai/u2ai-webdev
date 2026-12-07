@@ -16,7 +16,7 @@ import path from 'node:path';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 
 import { inspectAssets, assetsToDraw, lookInLibrary } from '../src/stages/assets-inspect.js';
-import { openAssetsStore } from '../src/assets/store.js';
+import { openAssetsStore } from '@u2ai/shared/assets-store';
 
 /** The bytes of a small PNG: the header carries the frame. */
 const PNG = Buffer.from([

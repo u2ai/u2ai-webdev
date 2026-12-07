@@ -18,8 +18,9 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { HELP } from '../help.js';
 import { parseArgv } from '../cli.js';
-import { createTuiApp } from './app.js';
+import { createTuiApp } from '@u2ai/shared/tui-app';
 import { WORKER_PATH } from './worker-client.js';
+import { STAGES } from '../stages/index.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../../package.json');
@@ -97,6 +98,9 @@ export async function mainTui(argv = []) {
         cwd: process.cwd(),
         env: process.env,
         ascii: Boolean(parsed.flags.ascii),
+        // **The stages of the run belong to the package**, and so does the worker it watches.
+        stages: STAGES,
+        worker: WORKER_PATH,
     });
     const result = await app.run();
     for (const item of result.outputs ?? []) {

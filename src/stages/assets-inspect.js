@@ -33,7 +33,7 @@
 
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
-import { assetTools } from '../assets/tools.js';
+import { assetTools } from '@u2ai/shared/assets-tools';
 
 /**
  * The forms of a name of a graphic.

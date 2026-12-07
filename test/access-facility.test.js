@@ -25,7 +25,7 @@ import {
     accessFacilityDescriptions,
     ACCESS_FACILITY_NAMES,
 } from '@u2ai/shared/facility';
-import { createAccess } from '../src/access/index.js';
+import { createAccess } from '@u2ai/shared/access';
 
 /**
  * A project in a temporary directory, with one file in it.

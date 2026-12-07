@@ -14,17 +14,17 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import JSON5 from 'json5';
 import { ApiError } from './api.js';
-import { createHttp, readBody } from './http.js';
+import { createHttp, readBody } from '@u2ai/shared/openai-http';
 import { parseSSE } from './api.js';
 import { createStreamReducer } from './api.js';
 import {
     CHAT_PATH, chatGaps, createChatStreamReducer, normalizeChatResult,
     responsesRouteUnsupported, stripRejectedFields, toChatBody,
-} from './chat.js';
+} from '@u2ai/shared/openai-chat';
 import { buildResponsesBody } from './responses.js';
-import { createApiLogger, redactBody } from './log.js';
+import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
 import { getModelProfile, snapEffort } from '@u2ai/shared/model';
-import { resolveModelRef } from '../model/refs.js';
+import { resolveModelRef } from '@u2ai/shared/model-refs';
 
 /** Statuses worth another try on the same backend. */
 const RETRYABLE_STATUS = new Set([408, 409, 425, 429, 500, 502, 503, 504]);
@@ -187,6 +187,10 @@ const WAIT_INTERVAL_MS = 20_000;
  */
 export async function createClient({ config, env = process.env, signal = null, onEvent = null, root = process.cwd() } = {}) {
     const transport = createHttp({
+        // **The error of the API belongs to the package**, and so does the name of the
+        // program in the header: the transport of the house is one, the words are ours.
+        ApiError,
+        userAgent: 'ai-webdev/0.3 (node)',
         // A thinking model may work for minutes without a word: a short idle timeout
         // throws the reasoning away and asks the same question again.
         idleTimeoutMs: Number.isSafeInteger(config?.timeoutMs) ? config.timeoutMs : 900_000,
@@ -356,9 +360,9 @@ export async function createClient({ config, env = process.env, signal = null, o
      */
     async function readStream(body, { kind, model, onEvent: streamEvent = null }) {
         const reducer = kind === 'chat'
-            ? createChatStreamReducer({ emit: streamEvent ?? (() => {}), model })
+            ? createChatStreamReducer({ emit: streamEvent ?? (() => {}), model, ApiError })
             : createStreamReducer({ emit: streamEvent ?? (() => {}) });
-        for await (const event of parseSSE(body, { maxEventBytes: defaults.maxEventBytes, requireType: kind !== 'chat' })) {
+        for await (const event of parseSSE(body, { maxEventBytes: defaults.maxEventBytes, requireType: kind !== 'chat' , ApiError })) {
             reducer.handle(event);
         }
         if (reducer.streamError) throw reducer.streamError;

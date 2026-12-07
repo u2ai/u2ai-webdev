@@ -10,7 +10,7 @@
  */
 
 import { fromEnv, envConfigPath } from './env.js';
-import { isRecord } from './merge.js';
+import { isRecord } from '@u2ai/shared/config-merge';
 import { ENUMS, KiB } from './constants.js';
 import { defaults, cloneDefaults, defaultConfigText } from './defaults.js';
 import { readConfigFile, writeConfigFile, expandPlaceholders, mergeSources } from './parser.js';
@@ -19,7 +19,7 @@ import {
   homeMemoryDb, homeJobsDir, resolveConfigPath, ensureHomeDir,
 } from './paths.js';
 import { validateConfig, dropGoneFromConfig } from './validate.js';
-import { resolveModelRef } from '../model/refs.js';
+import { resolveModelRef } from '@u2ai/shared/model-refs';
 
 export {
   ENUMS, defaults, cloneDefaults, defaultConfigText, validateConfig,

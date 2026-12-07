@@ -48,12 +48,12 @@ import { outputFormatFor } from '@u2ai/shared/model-format';
 import { createToolset } from '../agent/tools.js';
 import { toolSpecs as buildToolSpecs } from '../agent/tool-specs.js';
 import { createSubagentSpawner, subagentGateNote } from '../agent/subagent.js';
-import { codeModeInstruction, codeModeBudgetFor } from '../agent/code-mode.js';
+import { codeModeInstruction, codeModeBudgetFor } from '@u2ai/shared/agent-code-mode';
 import { askSenior } from '../agent/senior.js';
 import { accessFacilityDescriptions } from '@u2ai/shared/facility';
 import { effortFor, kindEffortFor } from '../agent/pace.js';
 import { getModelProfile, maxOutputFor, snapEffort, writeBudgetFor } from '@u2ai/shared/model';
-import { familyOf, rankPath, resolveModelRef } from '../model/refs.js';
+import { familyOf, rankPath, resolveModelRef } from '@u2ai/shared/model-refs';
 import { houseModelRef } from '../model/trust.js';
 import { stageForRole } from '../stages/roles.js';
 import { isWaiting } from '../stages/contract.js';
@@ -1319,6 +1319,11 @@ export async function runRole({
                 ? codeModeBudgetFor(writeCap, true, {
                     factor: config?.limits?.codeModeBudgetFactor ?? 2,
                     ceiling: config?.limits?.codeModeMaxOutputTokens ?? 65_536,
+                    // **The share and the curve of the webdev are the share and the curve
+                    // of the house.** They are written here, and not left to the default,
+                    // so that a package that wants its own says so in one place.
+                    readShare: 6.4,
+                    writeCurve: 1.5,
                 })
                 : writeCap)
             : maxOutputFor(currentModel, config, definition.maxOutputTokens, { readOnly: reduced });        // Пропуск оператора прерывает ход, который идёт: `/skip` должен работать и

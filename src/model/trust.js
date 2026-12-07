@@ -10,7 +10,7 @@
  */
 
 import { defaults } from '../config/defaults.js';
-import { rankPath, resolveModelRef } from './refs.js';
+import { rankPath, resolveModelRef } from '@u2ai/shared/model-refs';
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 

@@ -8,14 +8,15 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrame, FRAME } from '../src/cli/protocol.js';
-import { createTuiState, reduceTuiState, stageProgress, STREAM_LIMIT } from '../src/tui/state.js';
+import { createFrame, FRAME } from '@u2ai/shared/cli-protocol';
+import { createTuiState, reduceTuiState, stageProgress, STREAM_LIMIT } from '@u2ai/shared/tui-state';
 import { STAGES } from '../src/stages/index.js';
-import { createTuiLayout, formatStatusRow, markdownSegments, renderTui, truncate, wrapThought } from '../src/tui/render.js';
-import { createTuiApp } from '../src/tui/app.js';
+import { createTuiLayout, formatStatusRow, markdownSegments, renderTui, truncate, wrapThought } from '@u2ai/shared/tui-render';
+import { createTuiApp } from '@u2ai/shared/tui-app';
+import { WORKER_PATH } from '../src/tui/worker-client.js';
 
 test('the state of the shell follows the stages, the progress and the result', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, { type: 'frame', frame: createFrame(FRAME.ready, { pid: 10 }) });
     state = reduceTuiState(state, {
         type: 'frame',
@@ -37,7 +38,7 @@ test('the state of the shell follows the stages, the progress and the result', (
 });
 
 test('a question of the worker waits for the answer of the operator', () => {
-    let state = createTuiState();
+    let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.question, { id: 'q-1', kind: 'ask_user', question: 'Which color?' }),
@@ -51,7 +52,7 @@ test('a question of the worker waits for the answer of the operator', () => {
 });
 
 test('the stream of the model is one live line of the shell, not a wall of lines', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
@@ -71,7 +72,7 @@ test('the stream of the model is one live line of the shell, not a wall of lines
 });
 
 test('the shell keeps the tail of a long stream, not the whole of it', () => {
-    let state = createTuiState();
+    let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, { event: { type: 'text.delta', text: 'x'.repeat(2000) } }),
@@ -82,7 +83,7 @@ test('the shell keeps the tail of a long stream, not the whole of it', () => {
 });
 
 test('the thought of the next role does not run into the thought of the last one', () => {
-    let state = createTuiState();
+    let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
@@ -100,7 +101,7 @@ test('the thought of the next role does not run into the thought of the last one
     assert.equal(state.stream.text, 'Now the footer.');
 });
 test('the status row above the input names the current model, stage, role, effort and mode', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.status, {
@@ -141,7 +142,7 @@ test('the status row above the input names the current model, stage, role, effor
 });
 
 test('the dashboard shows the stages, the live log and the operator line', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, { event: { type: 'stage.start', stage: 'collect', title: 'Collect context' } }),
@@ -158,7 +159,7 @@ test('the dashboard shows the stages, the live log and the operator line', () =>
 });
 
 test('the sub-agents of the run take their own rows of the dashboard', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, {
@@ -216,7 +217,7 @@ test('the cursor stays after the visible input text', () => {
         red(text) { return text; },
         yellow(text) { return text; },
     });
-    const state = createTuiState({ command: 'run', task: 'make a landing' });
+    const state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     const layout = createTuiLayout(state, { width: 40, height: 20, input: 'hello' });
 
     renderTui(term, state, { input: 'hello' });
@@ -265,7 +266,7 @@ test('the thought scrolls back through its rows', () => {
     assert.match(scrolled[0].text, /…/);
     assert.match(rows[0].text, /word\d+$/);
 
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
         frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: long } }),
@@ -303,7 +304,7 @@ test('no row of the thought outgrows the screen, whatever the screen is', () => 
 });
 
 test('the bar of the progress counts the whole plan of the run', () => {
-    let state = createTuiState({ command: 'run', task: 'make a landing' });
+    let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     // Two stages done, one running, the rest pending: the total is every stage of the
     // run, not only the ones that started.
     state = reduceTuiState(state, {
@@ -350,7 +351,7 @@ test('the frame is drawn by the difference: a row that did not change is not wri
     // The rows of the dashboard are written in the first column; the cursor of the
     // operator line moves in another one.
     const writes = () => moves.filter(([x]) => x === 1).length;
-    const state = createTuiState({ command: 'run', task: 'make a landing' });
+    const state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     const first = renderTui(term, state, { input: '' });
     const before = writes();
     // The same state, the same frame: nothing is written at all.
@@ -383,7 +384,14 @@ test('the application runs the worker and shows typed text in the input row', as
         bad(text) { writes.push(text); return text; },
         warn(text) { writes.push(text); return text; },
     });
-    const app = createTuiApp({ term, args: ['stages'], command: 'stages' });
+    const app = createTuiApp({
+        term,
+        args: ['stages'],
+        command: 'stages',
+        // **The worker belongs to the package**, and the test watches the real one.
+        worker: WORKER_PATH,
+        stages: STAGES,
+    });
     const running = app.run();
     const key = handlers.get('key');
 

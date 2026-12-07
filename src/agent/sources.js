@@ -25,7 +25,7 @@
  */
 
 import { DOCUMENTATION_SOURCES } from '../config/defaults.js';
-import { isRecord } from '../config/merge.js';
+import { isRecord } from '@u2ai/shared/config-merge';
 
 export { DOCUMENTATION_SOURCES };
 
