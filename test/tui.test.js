@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFrame, FRAME } from '@u2ai/shared/cli-protocol';
+import { createWorkerFrame, WORKER_FRAME } from '@u2ai/shared/cli-protocol';
 import { createTuiState, reduceTuiState, stageProgress, STREAM_LIMIT } from '@u2ai/shared/tui-state';
 import { STAGES } from '../src/stages/index.js';
 import { createTuiLayout, formatStatusRow, markdownSegments, renderTui, truncate, wrapThought } from '@u2ai/shared/tui-render';
@@ -17,22 +17,22 @@ import { WORKER_PATH } from '../src/tui/worker-client.js';
 
 test('the state of the shell follows the stages, the progress and the result', () => {
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
-    state = reduceTuiState(state, { type: 'frame', frame: createFrame(FRAME.ready, { pid: 10 }) });
+    state = reduceTuiState(state, { type: 'frame', frame: createWorkerFrame(WORKER_FRAME.ready, { pid: 10 }) });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'stage.start', stage: 'collect', title: 'Collect' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'stage.start', stage: 'collect', title: 'Collect' } }),
     });
     assert.equal(state.stages.collect.status, 'running');
     assert.deepEqual(stageProgress(state), { done: 0, total: 1 });
 
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'stage.done', stage: 'collect', status: 'completed' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'stage.done', stage: 'collect', status: 'completed' } }),
     });
     assert.equal(state.stages.collect.status, 'completed');
     assert.deepEqual(stageProgress(state), { done: 1, total: 1 });
 
-    state = reduceTuiState(state, { type: 'frame', frame: createFrame(FRAME.result, { code: 0 }) });
+    state = reduceTuiState(state, { type: 'frame', frame: createWorkerFrame(WORKER_FRAME.result, { code: 0 }) });
     assert.equal(state.status, 'completed');
     assert.equal(state.exitCode, 0);
 });
@@ -41,7 +41,7 @@ test('a question of the worker waits for the answer of the operator', () => {
     let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.question, { id: 'q-1', kind: 'ask_user', question: 'Which color?' }),
+        frame: createWorkerFrame(WORKER_FRAME.question, { id: 'q-1', kind: 'ask_user', question: 'Which color?' }),
     });
     assert.equal(state.question.id, 'q-1');
     assert.equal(state.question.question, 'Which color?');
@@ -55,11 +55,11 @@ test('the stream of the model is one live line of the shell, not a wall of lines
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
     });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'must be blue.' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'reasoning.delta', text: 'must be blue.' } }),
     });
     assert.equal(state.stream.kind, 'thinking');
     assert.equal(state.stream.text, 'The header must be blue.');
@@ -75,7 +75,7 @@ test('the shell keeps the tail of a long stream, not the whole of it', () => {
     let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'text.delta', text: 'x'.repeat(2000) } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'text.delta', text: 'x'.repeat(2000) } }),
     });
     assert.equal(state.stream.kind, 'answer');
     assert.ok(state.stream.text.length <= STREAM_LIMIT);
@@ -86,17 +86,17 @@ test('the thought of the next role does not run into the thought of the last one
     let state = createTuiState({ stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'reasoning.delta', text: 'The header ' } }),
     });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'role.done', role: 'coder', stopped: 'completed' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'role.done', role: 'coder', stopped: 'completed' } }),
     });
     // The thought of the role stays on the screen: it is the last thing the model said.
     assert.equal(state.stream.text, 'The header ');
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: 'Now the footer.' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'reasoning.delta', text: 'Now the footer.' } }),
     });
     assert.equal(state.stream.text, 'Now the footer.');
 });
@@ -104,7 +104,7 @@ test('the status row above the input names the current model, stage, role, effor
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.status, {
+        frame: createWorkerFrame(WORKER_FRAME.status, {
             location: {
                 stage: 'coding',
                 role: 'coder',
@@ -145,7 +145,7 @@ test('the dashboard shows the stages, the live log and the operator line', () =>
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'stage.start', stage: 'collect', title: 'Collect context' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'stage.start', stage: 'collect', title: 'Collect context' } }),
     });
     state = reduceTuiState(state, { type: 'log', stream: 'stderr', line: 'the worker is alive' });
     const layout = createTuiLayout(state, { width: 100, height: 30, input: 'make it blue' });
@@ -162,13 +162,13 @@ test('the sub-agents of the run take their own rows of the dashboard', () => {
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, {
+        frame: createWorkerFrame(WORKER_FRAME.event, {
             event: { type: 'subagent.start', from: 'markup', to: 'coder', task: 'Write the header script.' },
         }),
     });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, {
+        frame: createWorkerFrame(WORKER_FRAME.event, {
             event: { type: 'subagent.status', from: 'markup', to: 'coder', event: { status: 'tools', turn: 2, tools: ['write_file'] } },
         }),
     });
@@ -188,7 +188,7 @@ test('the sub-agents of the run take their own rows of the dashboard', () => {
     // The thread ends: the shell says that it is done.
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, {
+        frame: createWorkerFrame(WORKER_FRAME.event, {
             event: { type: 'subagent.done', from: 'markup', to: 'coder', turns: 3, ok: true, files: ['header.js'] },
         }),
     });
@@ -269,7 +269,7 @@ test('the thought scrolls back through its rows', () => {
     let state = createTuiState({ command: 'run', task: 'make a landing', stages: STAGES });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'reasoning.delta', text: long } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'reasoning.delta', text: long } }),
     });
     const layout = createTuiLayout(state, { width: 100, height: 30 });
     assert.ok(layout.thoughtMaxOffset > 0, 'the long thought has nowhere to scroll');
@@ -309,11 +309,11 @@ test('the bar of the progress counts the whole plan of the run', () => {
     // run, not only the ones that started.
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'stage.done', stage: 'collect', status: 'completed' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'stage.done', stage: 'collect', status: 'completed' } }),
     });
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, { event: { type: 'stage.start', stage: 'scan', title: 'Scan' } }),
+        frame: createWorkerFrame(WORKER_FRAME.event, { event: { type: 'stage.start', stage: 'scan', title: 'Scan' } }),
     });
     const layout = createTuiLayout(state, { width: 120, height: 30 });
     const total = Object.keys(state.stages).length;
@@ -322,7 +322,7 @@ test('the bar of the progress counts the whole plan of the run', () => {
     // The progress of the disk folds into the stages: a resume shows what ran before.
     state = reduceTuiState(state, {
         type: 'frame',
-        frame: createFrame(FRAME.event, {
+        frame: createWorkerFrame(WORKER_FRAME.event, {
             event: {
                 type: 'progress',
                 payload: { stages: [{ name: 'setup', status: 'completed' }, { name: 'write', status: 'completed' }] },
