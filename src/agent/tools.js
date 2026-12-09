@@ -49,6 +49,7 @@ import { pictureSizes, formatSize } from './image-size.js';
 import { firstPageId } from './devtools.js';
 import { isInside, resolveInside } from './paths.js';
 import { accessFacilities, accessFacilityDescriptions } from '@u2ai/shared/facility';
+import { fragmentOf, stateBlock } from '@u2ai/shared/fs-file-state';
 import { createAccess } from '@u2ai/shared/access';
 import { assetTools } from '@u2ai/shared/assets-tools';
 import { encodeForModel } from '@u2ai/shared/model-format';
@@ -1101,8 +1102,18 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 rememberWrite(target.rel);
                 await rememberInMap(target.rel);
                 await forgetReadFact(target.rel);
+                // **Что стало.** Кусок — вокруг изменённого места: роль видит правку и
+                // её окружение, и правит дальше без чтения.
+                const after = await readFile(path.resolve(root, target.rel), 'utf8').catch(() => null);
+                const anchor = String((args.edits ?? [])[0]?.text ?? '');
                 return `Файл ${result.rel} изменён: правок ${result.applied}, строк затронуто ${result.lines}, `
-                    + `размер ${result.bytes} байт.`;
+                    + `размер ${result.bytes} байт.\n\n`
+                    + stateBlock({
+                        path: result.rel,
+                        text: after ?? '',
+                        fragment: fragmentOf(after ?? '', { anchor }),
+                        title: 'Файл как он есть теперь',
+                    });
             }
             case 'batch': {
                 const actions = Array.isArray(args.actions) ? args.actions : [];
@@ -1169,7 +1180,14 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 // The memory of the run keeps the text: a file that the disk does not have
                 // yet is still here, and the next stage can take it from here.
                 await context?.file?.(target.rel, String(args.content ?? ''));
-                return `Записан ${result.rel} (${result.bytes} байт${result.created ? ', новый файл' : ''}).`;
+                // **Что стало.** Роль знает теперь, что в файле, — и правит дальше без
+                // чтения: кусок файла идёт в ответ инструмента.
+                return `Записан ${result.rel} (${result.bytes} байт${result.created ? ', новый файл' : ''}).\n\n`
+                    + stateBlock({
+                        path: result.rel,
+                        text: String(args.content ?? ''),
+                        title: 'Файл как он есть теперь',
+                    });
             }
             case 'replace_text': {
                 const target = await writePath(args.path);
@@ -1187,7 +1205,15 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 // The memory of the run keeps the new text of the file.
                 const after = await readFile(path.resolve(root, target.rel), 'utf8').catch(() => null);
                 await context?.file?.(target.rel, after);
-                return `Заменено в ${result.rel}: ${result.replacements} (${result.bytes} байт).`;
+                // **Что стало.** Кусок — вокруг изменённого места: роль видит правку и
+                // её окружение, и правит дальше без чтения.
+                return `Заменено в ${result.rel}: ${result.replacements} (${result.bytes} байт).\n\n`
+                    + stateBlock({
+                        path: result.rel,
+                        text: after ?? '',
+                        fragment: fragmentOf(after ?? '', { anchor: String(args.replacement ?? '') }),
+                        title: 'Файл как он есть теперь',
+                    });
             }
             case 'delete_file': {
                 const target = await writePath(args.path);

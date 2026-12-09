@@ -11,10 +11,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
 import { runRole } from '../src/roles/index.js';
-import { backRequestOf, contentOf } from '../src/roles/back-request.js';
+import { backRequestOf, contentOf, regionOf, hunksOf } from '../src/roles/back-request.js';
 import { defaults } from '../src/config.js';
 
 /**
@@ -400,8 +400,97 @@ test('the write window is not held open: the turns that only read cost a read', 
     }
 });
 
-test('the back request writes the file in a request of its own, with the budget of the write', async () => {
-    // Ворота — интент. Дом берёт его и шлёт **отдельный** запрос на запись, с
+test('the place of the file that the house sends is the place, not the whole file', () => {
+    const text = Array.from({ length: 40 }, (_, index) => `const line${index + 1} = ${index + 1};`).join('\n');
+
+    // Весь файл влезает — он и есть кусок.
+    const whole = regionOf(text);
+    assert.equal(whole.whole, true);
+    assert.equal(whole.from, 1);
+    assert.equal(whole.to, 40);
+
+    // Роль назвала строки — кусок это и есть, с окружением.
+    const named = regionOf(text, { from: 10, to: 12, around: 2 });
+    assert.equal(named.from, 8);
+    assert.equal(named.to, 14);
+    assert.equal(named.whole, false);
+
+    // Файл не влезает в потолок — кусок это его начало, и дом говорит об этом.
+    const big = regionOf(text, { budget: 128 });
+    assert.equal(big.cut, true);
+    assert.ok(big.lines.length < 40);
+});
+
+test('the hunks of the answer say which lines change', () => {
+    // Один кусок с заголовком.
+    const one = hunksOf('@@ 12-14 @@\nconst a = 1;\nconst b = 2;');
+    assert.deepEqual(one, [{ from: 12, to: 14, text: 'const a = 1;\nconst b = 2;' }]);
+
+    // Несколько кусков.
+    const two = hunksOf('@@ 2-3 @@\nfirst\n@@ 9-9 @@\nsecond');
+    assert.equal(two.length, 2);
+    assert.equal(two[0].from, 2);
+    assert.equal(two[1].to, 9);
+    assert.equal(two[1].text, 'second');
+
+    // Ответ без заголовков — это замена всего куска, который дом послал.
+    const plain = hunksOf('just the text', { from: 5, to: 7 });
+    assert.deepEqual(plain, [{ from: 5, to: 7, text: 'just the text' }]);
+});
+
+test('the back request of an existing file is a patch: the house sends the place and applies the answer', async () => {
+    // **Настоящий патч.** Файл есть — дом шлёт модели место, а не файл, и вклеивает
+    // ответ на место.
+    const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-patch-'));
+    await writeFile(path.join(root, 'index.html'), [
+        '<h1>Привет</h1>',
+        '<p>Мир</p>',
+        '<footer>Конец</footer>',
+    ].join('\n'), 'utf8');
+    const { client, requests } = mockClient([
+        callsAnswer([{ name: 'write_ready', args: {
+            path: 'index.html',
+            prompt: 'The page of the project: the title and one paragraph.',
+        } }]),
+        // Узкий запрос: модель отвечает куском — и говорит, какие строки меняет.
+        textAnswer('@@ 1-1 @@\n<h1>Здравствуйте</h1>'),
+        callsAnswer([{ name: 'code', args: {
+            summary: 'The page is written.',
+            files: [],
+            commands: [],
+            notes: '',
+        } }]),
+    ]);
+
+    try {
+        await runRole({
+            client,
+            config: structuredClone(defaults),
+            role: 'builder',
+            input: 'Make the page.',
+            context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
+            root,
+            requireFiles: true,
+        });
+
+        // Файл на диске — и изменён **только** первый заголовок.
+        const written = await readFile(path.join(root, 'index.html'), 'utf8');
+        assert.equal(written, '<h1>Здравствуйте</h1>\n<p>Мир</p>\n<footer>Конец</footer>');
+
+        // Узкий запрос несёт кусок файла с номерами строк, а не файл целиком.
+        const narrow = requests.find((request) => String(request?.instructions ?? '').includes('You change part of one file'));
+        assert.ok(narrow, 'the narrow request of the patch was not made');
+        const input = JSON.stringify(narrow.input);
+        assert.match(input, /1\| <h1>Привет<\/h1>/);
+        assert.match(input, /3\| <footer>Конец<\/footer>/);
+        // И ответ — кусок, а не весь файл.
+        assert.match(String(narrow.instructions), /@@ 12-18 @@/);
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});
+
+test('the back request writes the file in a request of its own, with the budget of the write', async () => {    // Ворота — интент. Дом берёт его и шлёт **отдельный** запрос на запись, с
     // увеличенным потолком: ответ — это целый файл, и урезанного потолка ему мало.
     const root = await mkdtemp(path.join(os.tmpdir(), 'ai-webdev-back-own-request-'));
     const { client, requests } = mockClient([

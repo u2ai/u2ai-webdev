@@ -44,7 +44,7 @@ import { guidesForPurpose } from './purpose.js';
  * @exports
  * @ai.hint pure
  */
-export const BACK_REQUEST_FIELDS = Object.freeze(['prompt', 'path', 'purpose', 'outputTokens']);
+export const BACK_REQUEST_FIELDS = Object.freeze(['prompt', 'path', 'purpose', 'outputTokens', 'from', 'to']);
 
 /**
  * Сколько знаков старого файла уходят в узкий запрос.
@@ -53,6 +53,19 @@ export const BACK_REQUEST_FIELDS = Object.freeze(['prompt', 'path', 'purpose', '
  * строк не влезает в узкий запрос: он режет его и говорит об этом.
  */
 const EXISTING_LIMIT = 32 * 1024;
+
+/**
+ * Потолок **куска** файла, который дом шлёт модели под патч.
+ *
+ * Кусок — это место: строки, которые меняются, и немного вокруг. Файл целиком в
+ * узкий запрос не идёт — иначе весь смысл обратного запроса теряется.
+ */
+const REGION_LIMIT = 24 * 1024;
+
+/**
+ * Сколько строк вокруг изменённого места идут в кусок.
+ */
+const REGION_CONTEXT = 12;
 
 /**
  * Что модель сказала у ворот записи.
@@ -83,7 +96,11 @@ export function backRequestOf(arguments_ = null) {
     const how = String(args?.how ?? '').trim();
     const raw = Number(args?.outputTokens);
     const estimate = Number.isFinite(raw) && raw > 0 ? raw : null;
-    return { prompt, path, purpose, how, estimate, wanted: Boolean(prompt && path) };
+    // **Место, которое меняется.** Роль может назвать строки: она их знает — она их
+    // читала. Дом тогда шлёт модели именно этот кусок, а не весь файл.
+    const from = Number.isSafeInteger(Number(args?.from)) && Number(args.from) > 0 ? Number(args.from) : 0;
+    const to = Number.isSafeInteger(Number(args?.to)) && Number(args.to) >= from ? Number(args.to) : 0;
+    return { prompt, path, purpose, how, estimate, from, to, wanted: Boolean(prompt && path) };
 }
 
 /**
@@ -178,7 +195,7 @@ export function contentOf(answer = null) {
  * @exports
  * @ai.hint pure
  */
-export function backRequestInstructions({ role = '', path = '', kind = null, craft = '', guides = '', mode = 'whole' } = {}) {
+export function backRequestInstructions({ role = '', path = '', kind = null, craft = '', guides = '', mode = 'whole', from = 0, to = 0 } = {}) {
     const lines = [
         'You write one file of a web project and answer with its whole text.',
         '',
@@ -187,11 +204,24 @@ export function backRequestInstructions({ role = '', path = '', kind = null, cra
         '  under the exact path it gave you.',
     ];
     if (mode === 'patch') {
+        // **Настоящий патч.** Модель отвечает не всем файлом, а **куском**: она говорит,
+        // какие строки заменяет, и даёт их новый текст. Дом вклеивает кусок на место, и
+        // остальное файла остаётся как было.
+        lines.length = 0;
         lines.push(
-            '- The file already exists and only a part of it changes: answer with the **whole file',
-            '  after the change**, not with the piece alone. The host writes the answer over the',
-            '  file, and the parts that did not change stay as they are because you kept them.',
+            'You change part of one file of a web project and answer with the changed part.',
+            '',
+            '- The answer is the **new text of the lines you replace** — nothing else:',
+            '  no preamble, no explanation, no markdown fence around it.',
+            '- Begin the answer with the range of the lines you replace: `@@ 12-18 @@`, and',
+            '  then the new text of those lines. Several ranges are allowed: one `@@` header',
+            '  per range, the ranges in the order of the file.',
+            '- The host applies the ranges to the file: the lines you did not name stay as',
+            '  they are. Do not answer with the whole file — only with the changed lines.',
         );
+        if (from > 0) {
+            lines.push('', `- The lines to change are ${from}-${to || from}.`);
+        }
     }
     if (path) lines.push('', `- The file is \`${path}\`${kind ? ` (${kind})` : ''}.`);
     if (craft) lines.push('', craft);
@@ -207,7 +237,7 @@ export function backRequestInstructions({ role = '', path = '', kind = null, cra
  * @exports
  * @ai.hint pure
  */
-export function backRequestInput({ path = '', prompt = '', step = null, current = '', mode = 'whole' } = {}) {
+export function backRequestInput({ path = '', prompt = '', step = null, current = '', mode = 'whole', from = 0, to = 0 } = {}) {
     const lines = ['## The file', `- path: ${path}`];
     const files = Array.isArray(step?.files) ? step.files.map((item) => String(item ?? '').trim()).filter(Boolean) : [];
     const criteria = Array.isArray(step?.criteria) ? step.criteria.map((item) => String(item ?? '').trim()).filter(Boolean) : [];
@@ -215,13 +245,24 @@ export function backRequestInput({ path = '', prompt = '', step = null, current 
     if (criteria.length) lines.push(`- acceptance criteria: ${criteria.join('; ')}`);
     lines.push('', '## What the file must contain', prompt);
     if (current) {
-        lines.push('', '## The file as it is now');
         if (mode === 'patch') {
-            lines.push('Only a part of it changes. Answer with the whole file after the change.');
+            // **Кусок файла.** Дом шлёт место, а не файл: строки с их номерами, чтобы
+            // модель сказала, какие строки меняет.
+            const region = regionOf(current, { from, to });
+            lines.push('', '## The file as it is now');
+            if (region.cut) {
+                lines.push('', `(the file is longer than this: it has ${region.total} lines, and only the `
+                    + `first ${region.to} are shown)`);
+            }
+            lines.push('', 'The lines of the file, with their numbers:');
+            const width = String(region.to).length;
+            lines.push('');
+            lines.push(region.lines.map((line, index) => `${String(region.from + index).padStart(width)}| ${line}`).join('\n'));
         } else {
-            lines.push('Change only what has to change.');
+            lines.push('', '## The file as it is now');
+            lines.push('', 'Change only what has to change.');
+            lines.push('', current);
         }
-        lines.push('', current);
     }
     return lines.join('\n');
 }
@@ -283,6 +324,94 @@ export async function existingText(root, path = '') {
 }
 
 /**
+ * The place of the file that the house sends to the model.
+ *
+ * Дом шлёт **кусок**: строки, которые меняются, и немного вокруг них. Файл целиком не
+ * идёт в узкий запрос — иначе обратный запрос стоит столько же, сколько обычное чтение.
+ *
+ * Кусок выбирается так:
+ *
+ *   - роль назвала строки (`from`/`to`) — берутся они, с окружением;
+ *   - файл влезает в потолок — берётся он весь;
+ *   - файл не влезает — берётся его начало.
+ *
+ * @param {string} text the whole text of the file
+ * @param {{ from?: number, to?: number, budget?: number, around?: number }} [options]
+ * @returns {{ from: number, to: number, total: number, lines: string[], whole: boolean, cut: boolean }}
+ * @exports
+ * @ai.hint pure
+ */
+export function regionOf(text, { from = 0, to = 0, budget = REGION_LIMIT, around = REGION_CONTEXT } = {}) {
+    const all = String(text ?? '').split(/\r?\n/);
+    const total = all.length;
+    const limit = Math.max(512, Number(budget) || REGION_LIMIT);
+    const pad = Math.max(0, Number(around) || 0);
+
+    const askedFrom = Number.isSafeInteger(from) && from > 0 ? from : 0;
+    const askedTo = Number.isSafeInteger(to) && to >= askedFrom ? to : 0;
+    if (askedFrom > 0) {
+        const first = Math.max(1, askedFrom - pad);
+        const last = Math.min(total, Math.max(askedTo + pad, askedFrom));
+        return { from: first, to: last, total, lines: all.slice(first - 1, last), whole: false, cut: false };
+    }
+
+    // The whole file fits — it is the region.
+    const bytes = Buffer.byteLength(all.join('\n'), 'utf8');
+    if (bytes <= limit) {
+        return { from: 1, to: total, total, lines: all, whole: true, cut: false };
+    }
+
+    // The file is big: the head of it is the region, and the model is told so.
+    let kept = all;
+    let size = bytes;
+    while (size > limit && kept.length > 1) {
+        kept = kept.slice(0, Math.max(1, Math.floor(kept.length * (limit / size) * 0.9)));
+        size = Buffer.byteLength(kept.join('\n'), 'utf8');
+    }
+    return { from: 1, to: kept.length, total, lines: kept, whole: false, cut: true };
+}
+
+/**
+ * The hunks of the answer of the model.
+ *
+ * Модель отвечает куском и говорит, какие строки он заменяет:
+ *
+ *     @@ 12-18 @@
+ *     the new text of those lines
+ *
+ * Кусков может быть несколько — и каждый со своим диапазоном. Если ответа без
+ * заголовков, дом считает его заменой **всего куска**, который он послал.
+ *
+ * @param {string} answer the answer of the model
+ * @param {{ from?: number, to?: number }} [fallback] the region the house sent
+ * @returns {Array<{ from: number, to: number, text: string }>}
+ * @exports
+ * @ai.hint pure
+ */
+export function hunksOf(answer, fallback = {}) {
+    const raw = String(answer ?? '');
+    const pattern = /^@@\s*(\d+)\s*-\s*(\d+)\s*@@\s*$/gm;
+    const found = [...raw.matchAll(pattern)];
+    if (!found.length) {
+        const from = Number.isSafeInteger(fallback.from) && fallback.from > 0 ? fallback.from : 1;
+        const to = Number.isSafeInteger(fallback.to) && fallback.to >= from ? fallback.to : from;
+        return [{ from, to, text: raw.replace(/\s+$/, '') }];
+    }
+    const hunks = [];
+    for (const [index, match] of found.entries()) {
+        const start = match.index + match[0].length;
+        const end = index + 1 < found.length ? found[index + 1].index : raw.length;
+        const text = raw.slice(start, end).replace(/^\n/, '').replace(/\s+$/, '');
+        hunks.push({
+            from: Number(match[1]),
+            to: Number(match[2]),
+            text,
+        });
+    }
+    return hunks;
+}
+
+/**
  * Обратный запрос: модель пишет файл, дом кладёт его на диск.
  *
  * Запрос узкий: инструкции, ремесло файла, гайды назначения, задание роли и —
@@ -311,6 +440,8 @@ export async function runBackRequest({
     how = '',
     estimate = null,
     budget = null,
+    from = 0,
+    to = 0,
     write = null,
     root = process.cwd(),
     signal = null,
@@ -329,15 +460,29 @@ export async function runBackRequest({
     const guides = guidesForPurpose(said);
     const craft = craftFor(role, rel);
     const current = await existingText(root, rel);
+    // **Режим записи.** Файла ещё нет — пишем его целиком. Файл есть — это **патч**:
+    // модель отвечает куском, дом вклеивает его на место.
+    const patch = mode.mode === 'patch' || (mode.mode === 'whole' && Boolean(current));
+    const region = patch ? regionOf(current, { from, to }) : null;
     const instructions = backRequestInstructions({
         role,
         path: rel,
         kind: kindOf(rel),
         craft,
-        mode: mode.mode,
+        mode: patch ? 'patch' : 'whole',
+        from,
+        to,
         guides: guides ? `## The standards of this purpose\n\n${guides}` : '',
     });
-    const input = backRequestInput({ path: rel, prompt: ask, step, current, mode: mode.mode });
+    const input = backRequestInput({
+        path: rel,
+        prompt: ask,
+        step,
+        current,
+        mode: patch ? 'patch' : 'whole',
+        from,
+        to,
+    });
 
     let raw;
     try {
@@ -381,12 +526,19 @@ export async function runBackRequest({
         };
     }
 
+    // **Куски ответа.** В режиме патча модель говорит, какие строки меняет, и даёт их
+    // новый текст. Куски без заголовка — это замена всего куска, который дом послал.
+    const hunks = patch ? hunksOf(content, { from: region?.from ?? 1, to: region?.to ?? 1 }) : null;
+    const edits = hunks
+        ? hunks.map((hunk) => ({ startLine: hunk.from, endLine: hunk.to, text: hunk.text }))
+        : null;
+
     // Запись идёт через тот же инструмент, что и обычная: правила шага, границы
     // каталога и память прогона — те же самые.
     let answer = '';
     if (typeof write === 'function') {
         try {
-            answer = String(await write(rel, content, mode) ?? '');
+            answer = String(await write(rel, content, { mode: patch ? 'patch' : mode.mode, edits }) ?? '');
         } catch (error) {
             return {
                 ok: false,
@@ -406,7 +558,8 @@ export async function runBackRequest({
         bytes: Buffer.byteLength(content, 'utf8'),
         answer,
         error: null,
-        mode: mode.mode,
+        mode: patch ? 'patch' : mode.mode,
+        edits,
     };
 }
 
@@ -420,6 +573,21 @@ export async function runBackRequest({
  */
 export function backRequestAnswer(result = {}) {
     if (result?.ok) {
+        // **Что стало.** Роль знает, что в файле: при патче — кусок, который она
+        // заменила, и она правит дальше без чтения.
+        const edits = Array.isArray(result?.edits) ? result.edits : [];
+        if (edits.length) {
+            const ranges = edits
+                .map((edit) => `${edit.startLine}-${edit.endLine}`)
+                .join(', ');
+            const changed = edits
+                .map((edit) => String(edit.text ?? '').split(/\r?\n/)[0] ?? '')
+                .filter(Boolean)
+                .slice(0, 3)
+                .join(' / ');
+            return `Write-ready. The file ${result.path} is changed (${result.bytes} bytes) — the lines `
+                + `${ranges} are replaced${changed ? ` with: ${changed}` : ''}. It is on the disk.`;
+        }
         return `Write-ready. The file ${result.path} is written (${result.bytes} bytes) — it is on the disk.`;
     }
     const reason = String(result?.error ?? 'the request failed');

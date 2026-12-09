@@ -444,6 +444,14 @@ const WRITE_READY_TOOL = Object.freeze({
                 type: 'string',
                 description: 'How the write will be done: `whole` for the whole file, `patch` for a piece of it. Name it when the file already exists and only a part of it changes — the run then puts your text in that place and leaves the rest of the file alone. Leave it out when the file is written from nothing.',
             },
+            from: {
+                type: 'integer',
+                description: 'The first line of the file that changes, when you know it — you read the file, so you know its lines. The run then sends the model that place of the file and not the whole file, and the model answers with the changed lines only. Name it together with `to` and with `path` and `prompt`.',
+            },
+            to: {
+                type: 'integer',
+                description: 'The last line of the file that changes, when you know it. Name it together with `from`.',
+            },
         },
         required: [],
         additionalProperties: false,
@@ -1051,7 +1059,7 @@ export async function runRole({
     }
     if (hasActionTools) {
         instructions += '\n\nBefore writing files or using any action-capable tool, call `write_ready` first. Until then, only the read tools are available. After `write_ready`, the writing tools are open: write every file of the step in one turn — several `write_file` calls together are the cheapest way. In `write_ready` you may name `outputTokens`: your estimate of how many output tokens the write of the step will take. It sizes the budget of the write — the run clamps it between the half of the budget and the whole budget, so an honest guess costs you nothing. If you do not know the size, leave the field out: the write then gets the whole budget.';
-        instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of that file **in a separate request of its own**, with the budget of the write, and writes the file on the disk: the text of the file never passes through your context. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists, or when the back request failed.';
+        instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of that file **in a separate request of its own**, with the budget of the write, and writes the file on the disk: the text of the file never passes through your context. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. When the file already exists and you know the lines that must change, name `from` and `to` with them: the run sends the model that place of the file, and the model answers with the changed lines only — the rest of the file is not even read. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists and you do not know its lines, or when the back request failed.';
     }
     // The instructions come in parts, and every part has its own moment. The rules of
     // reading belong to the beginning of the work; the craft of the files of the step
@@ -1712,21 +1720,40 @@ export async function runRole({
                         how: back.how,
                         estimate: back.estimate ?? writeEstimate,
                         budget: writeCap,
+                        from: back.from,
+                        to: back.to,
                         root,
                         signal: turnSignal(),
                         notify: null,
-                        write: async (rel, content) => await tools.execute('write_file', {
-                            path: rel,
-                            content,
-                        }),
+                        // **Настоящий патч.** Файл есть — модель отвечает куском, дом
+                        // вклеивает его на место; файла нет — модель отвечает всем файлом.
+                        write: async (rel, content, mode) => {
+                            if (mode?.mode === 'patch' && Array.isArray(mode.edits) && mode.edits.length) {
+                                return await tools.execute('patch_file', {
+                                    path: rel,
+                                    edits: mode.edits,
+                                });
+                            }
+                            return await tools.execute('write_file', {
+                                path: rel,
+                                content,
+                            });
+                        },
                     });
                     // Файл на диске — значит, работа роли по этому файлу сделана. Диск —
                     // истина: тот же файл в ответе роли не перезапишет его.
                     if (backDone.ok) {
-                        writes.push({
-                            name: 'write_file',
-                            arguments: { path: backDone.path, content: backDone.content },
-                        });
+                        // **Патч — это патч.** Отчёт роли говорит, что именно изменилось:
+                        // строки и их новое содержимое, а не «весь файл».
+                        writes.push(backDone.mode === 'patch' && Array.isArray(backDone.edits) && backDone.edits.length
+                            ? {
+                                name: 'patch_file',
+                                arguments: { path: backDone.path, edits: backDone.edits },
+                            }
+                            : {
+                                name: 'write_file',
+                                arguments: { path: backDone.path, content: backDone.content },
+                            });
                     }
                     notify({
                         type: 'role.back_request',
