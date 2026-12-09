@@ -36,6 +36,7 @@ import { parseResponse, textPart } from '../openai/responses.js';
 import { resolveInside } from '../agent/paths.js';
 import { chunkText, chunksFor, kindOf, PHASES } from './chunks.js';
 import { guidesForPurpose } from './purpose.js';
+import { hunksOf } from '@u2ai/shared/fs-file-state';
 
 /**
  * Поля обратного запроса, что ворота записи знают.
@@ -374,43 +375,13 @@ export function regionOf(text, { from = 0, to = 0, budget = REGION_LIMIT, around
 /**
  * The hunks of the answer of the model.
  *
- * Модель отвечает куском и говорит, какие строки он заменяет:
+ * The protocol of the hunks lives in the shared package: the house of the project and
+ * the house of the sub-agent speak it the same way.
  *
- *     @@ 12-18 @@
- *     the new text of those lines
- *
- * Кусков может быть несколько — и каждый со своим диапазоном. Если ответа без
- * заголовков, дом считает его заменой **всего куска**, который он послал.
- *
- * @param {string} answer the answer of the model
- * @param {{ from?: number, to?: number }} [fallback] the region the house sent
- * @returns {Array<{ from: number, to: number, text: string }>}
  * @exports
  * @ai.hint pure
  */
-export function hunksOf(answer, fallback = {}) {
-    const raw = String(answer ?? '');
-    const pattern = /^@@\s*(\d+)\s*-\s*(\d+)\s*@@\s*$/gm;
-    const found = [...raw.matchAll(pattern)];
-    if (!found.length) {
-        const from = Number.isSafeInteger(fallback.from) && fallback.from > 0 ? fallback.from : 1;
-        const to = Number.isSafeInteger(fallback.to) && fallback.to >= from ? fallback.to : from;
-        return [{ from, to, text: raw.replace(/\s+$/, '') }];
-    }
-    const hunks = [];
-    for (const [index, match] of found.entries()) {
-        const start = match.index + match[0].length;
-        const end = index + 1 < found.length ? found[index + 1].index : raw.length;
-        const text = raw.slice(start, end).replace(/^\n/, '').replace(/\s+$/, '');
-        hunks.push({
-            from: Number(match[1]),
-            to: Number(match[2]),
-            text,
-        });
-    }
-    return hunks;
-}
-
+export { hunksOf };
 /**
  * Обратный запрос: модель пишет файл, дом кладёт его на диск.
  *

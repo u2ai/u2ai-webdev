@@ -35,11 +35,38 @@
  *                       наследуются от родителя.
  */
 
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { runSubAgent } from '@u2ai/subagent';
 import { createSharedBlock, readSharedBlock, sharedAvailable } from '@u2ai/shared/shared';
 import { resolveInside } from './paths.js';
 import { resolveBackends } from '../openai/client.js';
+
+/**
+ * The raw text of a file of the project — for the patch of a sub-agent.
+ *
+ * Дом спрашивает у суб-агента состояние файла, а не инструмент: сырой текст, из
+ * которого дом сам соберёт ответ модели. Файла нет — ответ пустой, и это обычное дело.
+ *
+ * @param {string} root the root of the project
+ * @param {string} file the path of the file
+ * @returns {Promise<string>}
+ * @ai.hint io
+ */
+async function rawTextOf(root, file) {
+    const rel = String(file ?? '').trim();
+    if (!rel) return '';
+    try {
+        const { abs } = await resolveInside(root, rel, { allowRoot: false });
+        const buffer = await readFile(abs);
+        if (!buffer || buffer.subarray(0, 8192).includes(0)) {
+            return '';
+        }
+        return buffer.toString('utf8');
+    } catch {
+        // Файла ещё нет: это обычное дело, а не поломка.
+        return '';
+    }
+}
 
 /**
  * The roles that a sub-agent may inherit.
@@ -454,6 +481,12 @@ export function createSubagentSpawner({
             },
             // The tools are the tools of this process: the sub-agent asks, this process runs.
             onCall: async (call) => {
+                // **Чтение для патча.** Дом спрашивает у суб-агента не инструмент, а
+                // состояние файла: сырой текст, из которого дом сам соберёт ответ
+                // модели и вклеит кусок на место.
+                if (call?.name === 'read_for_patch') {
+                    return await rawTextOf(root, String(call?.arguments?.path ?? ''));
+                }
                 const executor = tools;
                 if (!executor) throw new Error(`The tool ${call?.name} is not available here.`);
                 return await executor.execute(call?.name, call?.arguments ?? {});
