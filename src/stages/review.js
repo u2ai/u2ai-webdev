@@ -27,7 +27,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { runRole, roleReason, resolveRole } from '../roles/index.js';
-import { imagePart } from '../openai/responses.js';
+import { imagePart } from '@u2ai/shared/openai-responses';
 import { resolveInside } from '../agent/paths.js';
 import { checkFiles } from '../agent/syntax.js';
 import { checkMarkupStyles, renamedClasses } from '../agent/markup-styles.js';

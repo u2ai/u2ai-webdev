@@ -22,7 +22,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
 import { listImages, imageSize } from './assets.js';
-import { imagePart } from '../openai/responses.js';
+import { imagePart } from '@u2ai/shared/openai-responses';
 
 /** The names of a file that says that it is the reference of the design. */
 export const REFERENCE_HINTS = /(?:^|[-_.\s])(?:landing|reference|ref|screenshot|mockup|design|макет|референс)(?:[-_.\s]|$)/i;

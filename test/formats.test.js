@@ -223,7 +223,7 @@ test('the format of the answer is chosen by the shape of the schema', () => {
 });
 
 test('the answer of a role that answers with text may come in TOON', async () => {
-    const { buildResponsesBody } = await import('../src/openai/responses.js');
+    const { buildResponsesBody } = await import('@u2ai/shared/openai-responses');
     // Роль без схемы отвечает текстом — формат там можно выбрать.
     const body = buildResponsesBody({
         model: 'test',

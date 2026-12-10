@@ -60,7 +60,7 @@ export * from './src/memory.js';
 export * from './src/agent/quality.js';
 export * from './src/agent/pace.js';
 export * from './src/openai/client.js';
-export * from './src/openai/responses.js';
+export * from '@u2ai/shared/openai-responses';
 export * from '@u2ai/shared/model';
 export * from '@u2ai/shared/model-refs';
 export * from './src/model/trust.js';

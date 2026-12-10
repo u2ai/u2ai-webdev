@@ -17,7 +17,7 @@
  * @ai.hint io
  */
 
-import { parseResponse } from '../openai/responses.js';
+import { parseResponse } from '@u2ai/shared/openai-responses';
 import { maxOutputFor } from '@u2ai/shared/model';
 import JSON5 from 'json5';
 

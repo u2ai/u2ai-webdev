@@ -33,7 +33,7 @@
  * @changed 2026-11-25 `wordsOfAnswer` читает слова роли, а не текст написанных ею файлов.
  */
 
-import { parseResponse, textPart, imagePart } from '../openai/responses.js';
+import { parseResponse, textPart, imagePart } from '@u2ai/shared/openai-responses';
 import { assetPart, scrubDataUrls, sniffType } from '@u2ai/shared/data-urls';
 import { VISION_INSTRUCTIONS } from '@u2ai/shared/vision';
 import { readFile, stat } from 'node:fs/promises';
@@ -1301,7 +1301,8 @@ export async function runRole({
             tools: boundedTools.filter((spec) => spec.name !== WRITE_READY_TOOL.name),
             outputMode: definition.outputMode,
         }) && !answering;
-        const reduced = readsOnly && !fullOutput;        // The model of this request: the head of the ladder while the role works, the tail
+        const reduced = readsOnly && !fullOutput;
+        // The model of this request: the head of the ladder while the role works, the tail
         // while it polishes what is on the disk. The last request of the role — the answer
         // alone — is a polish too.
         modelFor(phase);
@@ -2004,7 +2005,9 @@ export async function runRole({
         let final = null;
         try {
             // The schema comes back for the last turn: it is the answer of the role.
-            ({ parsed: final } = await ask({ tools: [], schema, schemaChannel: 'format' }));
+            // The channel `format` is the door of the webdev: the schema travels as a tool
+            // **and** the rule of the text is there too. The house names that door `both`.
+            ({ parsed: final } = await ask({ tools: [], schema, schemaChannel: 'both' }));
         } catch (error) {
             final = null;
         }
@@ -2029,7 +2032,7 @@ export async function runRole({
             const { parsed: fullAnswer } = await ask({
                 tools: [],
                 fullOutput: true,
-                ...(schema ? { schema, schemaChannel: 'format' } : {}),
+                ...(schema ? { schema, schemaChannel: 'both' } : {}),
             });
             answer = fullAnswer.data || fullAnswer.text || fullAnswer.refusal || fullAnswer.error
                 ? fullAnswer

@@ -37,7 +37,7 @@ import {
 } from '../agent/browser.js';
 import { resolveInside } from '../agent/paths.js';
 import { compareWithReference, pickScale } from '../agent/image-compare.js';
-import { imagePart } from '../openai/responses.js';
+import { imagePart } from '@u2ai/shared/openai-responses';
 /**
  * Whether the stage of the styles may look at the page.
  *

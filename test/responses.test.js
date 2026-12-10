@@ -10,9 +10,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildResponsesBody, parseResponse, extractToolCalls } from '../src/openai/responses.js';
+import { buildResponsesBody, parseResponse, extractToolCalls } from '@u2ai/shared/openai-responses';
 import { getModelProfile, maxOutputFor, writeBudgetFor, MODEL_PROFILES, snapEffort } from '@u2ai/shared/model';
-import { fallbackChain } from '../src/openai/fallback.js';
+import { fallbackChain } from '@u2ai/shared/openai-fallback';
 import { defaults } from '../src/config/defaults.js';
 
 const SCHEMA = {
@@ -30,7 +30,7 @@ const TOOL = {
 };
 
 test('the answer is pinned to the schema when the request carries no tool', () => {
-    const body = buildResponsesBody({ model: 'm', schema: SCHEMA, schemaName: 'markup', tools: [] });
+    const body = buildResponsesBody({ model: 'm', schema: SCHEMA, schemaName: 'markup', tools: [], schemaChannel: 'both' });
     assert.equal(body.text.format.type, 'json_schema');
     assert.equal(body.text.format.name, 'markup');
     // The schema travels as a tool as well: the model may answer with it.

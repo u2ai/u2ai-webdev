@@ -32,7 +32,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { parseResponse, textPart } from '../openai/responses.js';
+import { parseResponse, textPart } from '@u2ai/shared/openai-responses';
 import { resolveInside } from '../agent/paths.js';
 import { chunkText, chunksFor, kindOf, PHASES } from './chunks.js';
 import { guidesForPurpose } from './purpose.js';

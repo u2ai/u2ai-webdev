@@ -13,18 +13,17 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import JSON5 from 'json5';
-import { ApiError } from './api.js';
+import { ApiError } from '@u2ai/shared/openai-errors';
 import { createHttp, readBody } from '@u2ai/shared/openai-http';
-import { parseSSE } from './api.js';
-import { createStreamReducer } from './api.js';
+import { parseSSE } from '@u2ai/shared/openai-sse';
+import { buildResponsesBody, createStreamReducer } from '@u2ai/shared/openai-responses';
+import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
+import { getModelProfile, snapEffort } from '@u2ai/shared/model';
+import { resolveModelRef } from '@u2ai/shared/model-refs';
 import {
     CHAT_PATH, chatGaps, createChatStreamReducer, normalizeChatResult,
     responsesRouteUnsupported, stripRejectedFields, toChatBody,
 } from '@u2ai/shared/openai-chat';
-import { buildResponsesBody } from './responses.js';
-import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
-import { getModelProfile, snapEffort } from '@u2ai/shared/model';
-import { resolveModelRef } from '@u2ai/shared/model-refs';
 
 /** Statuses worth another try on the same backend. */
 const RETRYABLE_STATUS = new Set([408, 409, 425, 429, 500, 502, 503, 504]);
@@ -496,12 +495,16 @@ export async function createClient({ config, env = process.env, signal = null, o
         // need the pin and which ones have to stay free to call their tools.
         const wanted = resolveModelRef(model ?? config?.model ?? null, config);
         const profile = getModelProfile(wanted, config);
+        // The profile names the channel in the words of the webdev: `format` means the
+        // schema travels as a tool **and** the rule of the text is there too. The house
+        // names that door `both`.
         const channel = schemaChannel ?? profile?.schemaChannel ?? 'auto';
+        const houseChannel = channel === 'format' ? 'both' : channel;
         // The effort of the stage is pulled down to what the model really takes: a model
         // with a lower ceiling refuses the level above it.
         const level = snapEffort(effort, profile);
         const body = buildResponsesBody({
-            model: wanted, instructions, input, parts, tools, schema, schemaName, schemaChannel: channel, outputFormat, strict,
+            model: wanted, instructions, input, parts, tools, schema, schemaName, schemaChannel: houseChannel, outputFormat, strict,
             effort: level, summary, mode,
             maxOutputTokens, temperature, store, truncation, verbosity, stream, previousResponseId,
             toolChoice, parallelToolCalls,

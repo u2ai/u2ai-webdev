@@ -76,7 +76,7 @@ export * from './agent/assets.js';
 export * from './agent/pace.js';
 export * from './agent/quality.js';
 export * from './openai/client.js';
-export * from './openai/responses.js';
+export * from '@u2ai/shared/openai-responses';
 export * from '@u2ai/shared/model';
 export * from './model/trust.js';
 export * from '@u2ai/shared/house';

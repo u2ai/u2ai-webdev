@@ -25,7 +25,7 @@
  * @changed 2026-11-30 Разговор со старшей: роль, что застряла, спрашивает её сама.
  */
 
-import { parseResponse, textPart } from '../openai/responses.js';
+import { parseResponse, textPart } from '@u2ai/shared/openai-responses';
 import { getModelProfile, maxOutputFor, snapEffort } from '@u2ai/shared/model';
 
 /** The name of the tool of the dialogue with the senior. */
