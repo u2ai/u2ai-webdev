@@ -29,6 +29,7 @@ import { runRole } from '../roles/index.js';
 import { writeTextFile } from '../agent/fs-tools.js';
 import { saveDependency } from '../cli/install.js';
 import { preparedScaffoldFiles, writePreparedScaffold, SCAFFOLD_VERSIONS } from '../generate/scaffold.js';
+import { isWordPressKind } from '../generate/wordpress.js';
 import { skeletonFiles } from '../generate/skeleton.js';
 import { runProgram, BLOCKING_COMMANDS } from '../agent/programs.js';
 import { architectureText } from './architect.js';
@@ -130,6 +131,25 @@ export function hasEnvironment(data = {}) {
  */
 export async function ensureScaffold({ root, architecture = null, kind = 'landing', tokens = [] } = {}) {
     const stack = architecture?.stack ?? {};
+
+    // WordPress: the environment is WordPress itself, and the manifest of npm is not it.
+    // The frame of the theme or of the plugin is written whether the project has a
+    // `package.json` or not — the manifest of the block is the one of the editor of the
+    // blocks, and the manifest of the theme is `composer.json`.
+    if (isWordPressKind(kind)) {
+        const files = preparedScaffoldFiles({
+            kind,
+            name: path.basename(root),
+            framework: stack.framework ?? 'vanilla',
+            scriptLanguage: stack.script ?? null,
+            styleLanguage: stack.style ?? null,
+            markup: stack.markup ?? null,
+            tokens,
+        });
+        const result = await writePreparedScaffold(root, files);
+        return { written: result.written, skipped: result.skipped, scaffolded: result.written.length > 0 };
+    }
+
     const exists = await stat(path.join(root, 'package.json'))
         .then((info) => info.isFile())
         .catch(() => false);

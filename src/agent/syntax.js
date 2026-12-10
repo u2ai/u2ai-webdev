@@ -17,21 +17,22 @@
  *
  * @depends node:path, node:os, node:fs/promises, agent/programs
  * @usedBy stages/step, stages/build
- * @exports SCRIPT_EXTENSIONS, STYLE_EXTENSIONS, SVG_EXTENSIONS, RASTER_EXTENSIONS,
- *          RASTER_MAGIC, BINARY_CONTENT, CHECKED_EXTENSIONS, checkableFile, checkPicture,
- *          pictureExtension, contentLooksLikePicture,
- *          findSass, firstError, styleReferences, styleImportCandidates,
+ * @exports SCRIPT_EXTENSIONS, STYLE_EXTENSIONS, PHP_EXTENSIONS, SVG_EXTENSIONS,
+ *          RASTER_EXTENSIONS, RASTER_MAGIC, BINARY_CONTENT, CHECKED_EXTENSIONS,
+ *          checkableFile, checkPicture, pictureExtension, contentLooksLikePicture,
+ *          findSass, findPhp, firstError, styleReferences, styleImportCandidates,
  *          missingStyleReferences, missingPartials, partialName, checkScript, checkStyle,
- *          checkFile, checkFiles
+ *          checkPhp, checkFile, checkFiles
  * @ai.tags tools, agent, syntax
  * @ai.hint io
  * @changed 2026-11-25 Файла, который не написан, нет ошибки синтаксиса: о нём говорит
  *                       стадия шага.
+ * @changed 2026-12-10 PHP: `php -l` проверяет файл темы и плагина.
  */
 
 import path from 'node:path';
 import os from 'node:os';
-import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 
 import { findProgram, runProgram } from './programs.js';
 
@@ -40,6 +41,15 @@ export const SCRIPT_EXTENSIONS = Object.freeze(['.js', '.mjs', '.cjs']);
 
 /** The extensions of the files that hold a stylesheet. */
 export const STYLE_EXTENSIONS = Object.freeze(['.scss', '.sass', '.css']);
+
+/**
+ * The extensions of the files that hold PHP.
+ *
+ * PHP is the language of the themes and of the plugins of WordPress, and the machine may
+ * have the interpreter of it: `php -l` parses the file and says nothing when the file is
+ * good.
+ */
+export const PHP_EXTENSIONS = Object.freeze(['.php']);
 
 /**
  * The extensions of the files that hold a vector graphic.
@@ -138,6 +148,7 @@ export async function contentLooksLikePicture(content) {
 export const CHECKED_EXTENSIONS = Object.freeze([
     ...SCRIPT_EXTENSIONS,
     ...STYLE_EXTENSIONS,
+    ...PHP_EXTENSIONS,
     ...SVG_EXTENSIONS,
     ...RASTER_EXTENSIONS,
 ]);
@@ -565,6 +576,103 @@ export async function checkPicture(root, rel) {
 }
 
 /**
+ * Find the interpreter of PHP.
+ *
+ * The PATH is the first place: the machine knows where its own PHP is. The known places of
+ * the interpreters are the second — PHP is very often installed and never put into the
+ * PATH. On Windows it lives in `C:\Program Files\PHP\<version>\<flavour>\php.exe`, and the
+ * `current` link beside it points at the version that is used.
+ *
+ * The walk of the known places is short and bounded: the roots are few, and the depth is
+ * the depth of the layout of an interpreter — the version, the flavour and the file.
+ *
+ * @param {object} [env]
+ * @returns {Promise<string|null>}
+ * @exports
+ * @ai.hint io
+ */
+export async function findPhp(env = process.env) {
+    const inPath = await findProgram('php', env);
+    if (inPath) return inPath.file;
+
+    const roots = process.platform === 'win32'
+        ? ['C:\\Program Files\\PHP', 'C:\\php', 'C:\\xampp\\php', 'C:\\wamp64\\bin\\php', 'C:\\laragon\\bin\\php']
+        : ['/usr/bin', '/usr/local/bin', '/opt/homebrew/bin'];
+    const names = process.platform === 'win32' ? ['php.exe'] : ['php'];
+
+    for (const root of roots) {
+        const found = await findPhpUnder(root, names, 4);
+        if (found) return found;
+    }
+    return null;
+}
+
+/**
+ * Look for the interpreter under one root, at a bounded depth.
+ * @param {string} dir
+ * @param {string[]} names
+ * @param {number} depth
+ * @returns {Promise<string|null>}
+ * @ai.hint io
+ */
+async function findPhpUnder(dir, names, depth) {
+    let entries = [];
+    try {
+        entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+        return null;
+    }
+    for (const entry of entries) {
+        const candidate = path.join(dir, entry.name);
+        if (entry.isFile() && names.includes(entry.name.toLowerCase())) {
+            const found = await stat(candidate).then((info) => info.isFile()).catch(() => false);
+            if (found) return candidate;
+        }
+    }
+    if (depth <= 1) return null;
+    for (const entry of entries) {
+        if (!entry.isDirectory()) continue;
+        const found = await findPhpUnder(path.join(dir, entry.name), names, depth - 1);
+        if (found) return found;
+    }
+    return null;
+}
+
+/**
+ * Check the syntax of a file of PHP.
+ *
+ * The file is checked by the PHP of the machine: `php -l` parses the file and says nothing
+ * when the file is good. A machine without PHP cannot check the file — and a file that was
+ * not checked is not a broken file: the note says so and the step goes on.
+ * @param {string} root
+ * @param {string} rel
+ * @param {{ env?: object, timeoutMs?: number }} [options]
+ * @returns {Promise<{ file: string, ok: boolean, errors: string[], note: string|null }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function checkPhp(root, rel, { env = process.env, timeoutMs = 30_000 } = {}) {
+    const abs = path.join(root, rel);
+    const exists = await stat(abs).then((info) => info.isFile()).catch(() => false);
+    if (!exists) return { file: rel, ok: true, errors: [], note: null };
+    const php = await findPhp(env);
+    if (!php) {
+        return { file: rel, ok: true, errors: [], note: 'PHP is not on the machine: the file was not checked.' };
+    }
+    const result = await runProgram({
+        command: php,
+        args: ['-l', abs],
+        cwd: root,
+        env,
+        timeoutMs,
+    });
+    if (result.ok) return { file: rel, ok: true, errors: [], note: null };
+    // The parser names the file by its full path: the step knows the file by its own path.
+    const message = (result.stderr || result.stdout || '').trim().split(abs).join(rel);
+    return { file: rel, ok: false, errors: [firstError(message)], note: null };
+}
+
+/**
  * Check the syntax of one file.
  * @param {string} root
  * @param {string} rel
@@ -578,6 +686,7 @@ export async function checkFile(root, rel, options = {}) {
     const ext = path.extname(name).toLowerCase();
     if (SCRIPT_EXTENSIONS.includes(ext)) return await checkScript(root, name, options);
     if (STYLE_EXTENSIONS.includes(ext)) return await checkStyle(root, name, options);
+    if (PHP_EXTENSIONS.includes(ext)) return await checkPhp(root, name, options);
     if (RASTER_EXTENSIONS.includes(ext)) return await checkPicture(root, name);
     return { file: name, ok: true, errors: [], note: null };
 }

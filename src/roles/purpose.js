@@ -69,6 +69,12 @@ export const PURPOSES = Object.freeze({
     logic: Object.freeze(['htmlSemantics']),
     commands: Object.freeze(['htmlSemantics']),
     integration: Object.freeze(['htmlSemantics']),
+    // WordPress.
+    php: Object.freeze(['wordpress']),
+    wordpress: Object.freeze(['wordpress']),
+    theme: Object.freeze(['wordpress']),
+    plugin: Object.freeze(['wordpress']),
+    block: Object.freeze(['wordpress']),
     // Служебное.
     pwa: Object.freeze(['htmlSemantics', 'a11y']),
     service_worker: Object.freeze(['htmlSemantics']),
@@ -89,6 +95,7 @@ export function purposeOfKind(kind = '') {
     if (name === 'style') return 'styles';
     if (name === 'markup') return 'markup';
     if (name === 'code') return 'logic';
+    if (name === 'php') return 'php';
     if (name === 'svg') return 'illustration';
     if (name === 'image') return 'illustration';
     return '';

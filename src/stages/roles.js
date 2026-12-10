@@ -126,6 +126,8 @@ const ROLE_BY_EXTENSION = Object.freeze({
     '.scss': 'styler',
     '.sass': 'styler',
     '.less': 'styler',
+    // PHP — работа роли кода: она пишет логику, и логика WordPress написана на PHP.
+    '.php': 'coder',
     '.svg': 'artist',
     // Растровая картинка — работа художника: он её готовит, векторизует и кладёт на
     // место. Без этого владения шаг с картинками не угадывался вовсе: роль шага
@@ -151,7 +153,7 @@ const ROLE_BY_EXTENSION = Object.freeze({
  * попасть в план: иначе роль кода перепишет манифест.
  * @type {RegExp}
  */
-const ENVIRONMENT_FILES = /^(?:package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json|bun\.lockb?|tsconfig(?:\.[\w-]+)?\.json|jsconfig\.json|vite\.config\.[jt]s|webpack\.config\.[jt]s|rollup\.config\.[jt]s|esbuild\.config\.[jt]s|\.gitignore|\.npmrc|\.nvmrc|\.editorconfig|\.env(?:\..+)?)$/i;
+const ENVIRONMENT_FILES = /^(?:package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|npm-shrinkwrap\.json|bun\.lockb?|tsconfig(?:\.[\w-]+)?\.json|jsconfig\.json|vite\.config\.[jt]s|webpack\.config\.[jt]s|rollup\.config\.[jt]s|esbuild\.config\.[jt]s|composer\.json|composer\.lock|\.gitignore|\.npmrc|\.nvmrc|\.editorconfig|\.env(?:\..+)?)$/i;
 
 /**
  * Живая ли роль.

@@ -24,6 +24,7 @@ import { platformInstructions, resolvePlatform } from './platform.js';
 import {
     filesForKind,
     filesForStack,
+    GENERATION_KINDS,
     kindRules,
     renderGenerationTask,
     recommendStack,
@@ -31,7 +32,7 @@ import {
 } from './scaffold.js';
 
 /** The kinds of a generation task. */
-export const GENERATION_KINDS = Object.freeze(['landing', 'site', 'backend', 'app', 'component']);
+export { GENERATION_KINDS };
 
 /** The files of every kind, before the stack changes them. */
 export const KIND_OUTPUTS = Object.freeze(Object.fromEntries(

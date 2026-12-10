@@ -24,6 +24,15 @@ import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
 import { ENUMS } from '../config/constants.js';
 import { writeFileAtomic } from '@u2ai/shared/house';
 import { skeletonFiles } from './skeleton.js';
+import {
+    isWordPressKind,
+    wordpressFiles,
+    wordpressRules,
+    wordpressScaffoldFiles,
+    wordpressSlug,
+    wordpressStackText,
+    WORDPRESS_VERSIONS,
+} from './wordpress.js';
 
 /** The kinds of a generation task. */
 export const GENERATION_KINDS = Object.freeze([...ENUMS.generationKinds]);
@@ -66,6 +75,8 @@ export function filesForKind(kind) {
     if (kind === 'app') return [...WEB_FILES, ...WEB_TAIL, 'server.js'];
     if (kind === 'backend') return ['package.json', 'server.js', 'README.md'];
     if (kind === 'component') return ['package.json', 'vite.config.js', 'index.html', 'src/component.js', 'src/styles.scss', 'README.md'];
+    // WordPress: the frame of a theme, of a plugin and of a plugin of a block.
+    if (isWordPressKind(kind)) return wordpressFiles(kind);
     return [];
 }
 
@@ -80,6 +91,11 @@ export function filesForKind(kind) {
 export function filesForStack({ kind, framework = null, scriptLanguage = null, styleLanguage = null, markup = null } = {}) {
     const files = [...filesForKind(kind)];
     if (!files.length) return files;
+
+    // WordPress has no stack of the web: the stack of the theme is PHP and the tokens of
+    // `theme.json`, and the stack of the block is the editor of WordPress. The names of the
+    // files of the frame do not change under a framework.
+    if (isWordPressKind(kind)) return files;
 
     const fw = framework ?? 'vanilla';
     const style = styleLanguage ?? 'scss';
@@ -182,6 +198,8 @@ export const SCAFFOLD_VERSIONS = Object.freeze({
     '@fest-lib/style-lib': '^0.1.36',
     '@fest-lib/lure': '^0.1.92',
     '@fest-lib/ssre': '^0.1.21',
+    // The stack of WordPress: the editor of the blocks and the tools of the quality.
+    ...WORDPRESS_VERSIONS,
 });
 
 /**
@@ -288,7 +306,11 @@ export function stackText(kind, platform, libraries = [], options = {}) {
     const styleName = style === 'scss' ? 'SCSS' : style === 'less' ? 'Less' : 'CSS';
 
     const parts = [];
-    if (fw === 'ssre') {
+    if (isWordPressKind(kind)) {
+        // WordPress is its own platform: the browser profile of the house says nothing
+        // about it, and the rules of WordPress say everything.
+        parts.push(wordpressStackText(kind));
+    } else if (fw === 'ssre') {
         parts.push(`Node.js 26, ESM, @fest-lib/ssre over Fastify, bind 127.0.0.1, port PORT or 3000.${script === 'typescript' ? ' The server runs straight from TypeScript through tsx.' : ''}`);
     } else if (kind === 'backend') {
         parts.push(`Node.js 26, ESM, server.js on node:http, bind 127.0.0.1, port PORT or 3000.${included.has('fastify') ? ' The server uses fastify.' : ' No dependency unless a recommendation includes one.'}`);
@@ -435,7 +457,10 @@ export function recommendStack({ kind, prompt = '', references = {} } = {}) {
         else if (/\b(router|routes?|validation|middleware)\b/i.test(hay)) add('fastify', 'The task needs a router or a validation.', true);
     }
 
-    const bases = [{ name: kind === 'backend' ? 'node-http' : 'vite', reason: 'the default skeleton of the kind' }];
+    const bases = [{
+        name: isWordPressKind(kind) ? 'wordpress' : (kind === 'backend' ? 'node-http' : 'vite'),
+        reason: 'the default skeleton of the kind',
+    }];
     const reuse = [];
     return { libraries, templates, bases, reuse };
 }
@@ -456,6 +481,15 @@ export function kindRules(kind, recommendations = { libraries: [] }, options = {
     const web = kind === 'landing' || kind === 'site' || kind === 'app';
 
     const lines = [];
+    if (isWordPressKind(kind)) {
+        // The rules of WordPress come whole: the guard, the escaping, the hooks, the
+        // capabilities, the prefixes and the text domain are one contract.
+        lines.push(wordpressRules(kind));
+        lines.push('Read .rules/ and .skills/ and follow them. Do not overwrite them.');
+        lines.push('Every step must create or change a named file.');
+        lines.push('Use at most 4 steps. Group the templates, the styles and the modules of one block into one step.');
+        return lines.join('\n');
+    }
     if (kind === 'backend' || fw === 'ssre') {
         lines.push('Node.js 26, ESM. Bind 127.0.0.1. The port comes from PORT or 3000.');
         if (fw === 'ssre') {
@@ -559,6 +593,19 @@ export function preparedScaffoldFiles({
     tokens = [],
 } = {}) {
     const files = {};
+
+    if (isWordPressKind(kind)) {
+        // WordPress has no manifest of npm and no bundler: the frame is the header of the
+        // theme or of the plugin, the templates WordPress calls and the `theme.json` of the
+        // design. The manifest of the block is the one of `@wordpress/scripts`.
+        const slug = wordpressSlug(name);
+        Object.assign(files, wordpressScaffoldFiles({ kind, name, slug, tokens }));
+        files['.rules/stack.md'] = `# Stack\n\n${wordpressStackText(kind)}\n`;
+        files['.rules/wordpress.md'] = `${wordpressRules(kind)}\n`;
+        files['.rules/files.md'] = '# Files\n\nRead the existing files before you change them. A scaffold writes only the missing paths.\n';
+        return files;
+    }
+
     const manifest = buildPackageManifest({ kind, name, framework, scriptLanguage, styleLanguage, libraries: recommendations.libraries ?? [] });
     files['package.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
 

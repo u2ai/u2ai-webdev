@@ -29,11 +29,23 @@
  */
 
 import path from 'node:path';
-import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { readdir, readFile, rm, stat, open } from 'node:fs/promises';
 import { builtinSkillsDir } from './guidance.js';
 
 /** The marker of the frontmatter of a skill file. */
 export const FRONTMATTER_RE = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/;
+
+/**
+ * The largest head of a skill file that goes into the catalogue.
+ *
+ * The catalogue needs the name and the description of a pack, and both live in the
+ * frontmatter — at the top of the file. The body of a pack is its knowledge, and the model
+ * opens it with `read_skill` when the task calls for it.
+ *
+ * So the catalogue reads the **head** of every pack and not the whole file: the packs of a
+ * house weigh hundreds of kilobytes, and the catalogue is a few kilobytes of names.
+ */
+const FRONTMATTER_CAP = 16 * 1024;
 
 /**
  * Parse the frontmatter of a skill file.
@@ -265,9 +277,36 @@ export async function removeSkillPack(name, root, { env = process.env } = {}) {
 }
 
 /**
+ * Read the head of a file: the frontmatter and the beginning of the body.
+ *
+ * The read is bounded: the frontmatter is at the top, and a pack whose frontmatter is
+ * longer than the cap has a description that is cut — a description that is cut is still
+ * a description, and the whole pack is there for the model to open.
+ *
+ * @param {string} file
+ * @returns {Promise<string|null>}
+ */
+async function readHead(file) {
+    let handle = null;
+    try {
+        handle = await open(file, 'r');
+        const buffer = Buffer.alloc(FRONTMATTER_CAP);
+        const { bytesRead } = await handle.read(buffer, 0, FRONTMATTER_CAP, 0);
+        return buffer.subarray(0, bytesRead).toString('utf8');
+    } catch {
+        return null;
+    } finally {
+        await handle?.close().catch(() => {});
+    }
+}
+
+/**
  * The skill packs of one directory: every subdirectory with a `SKILL.md` inside.
+ *
+ * Only the head of every pack is read: the catalogue needs the name and the description.
+ * The body comes when the model opens the pack with `read_skill`.
  * @param {string} dir
- * @returns {Promise<Array<{ name: string, description: string, body: string, path: string, metadata: object }>>}
+ * @returns {Promise<Array<{ name: string, description: string, path: string, metadata: object }>>}
  * @exports
  * @ai.hint io
  */
@@ -282,40 +321,80 @@ export async function discoverInDir(dir) {
     for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         const file = path.join(dir, entry.name, 'SKILL.md');
-        try {
-            const raw = await readFile(file, 'utf8');
-            const parsed = parseFrontmatter(raw);
-            if (!parsed.body.trim()) continue;
-            skills.push({
-                name: parsed.name || entry.name,
-                description: parsed.description || '',
-                body: parsed.body.trim(),
-                path: file,
-                metadata: parsed.metadata,
-            });
-        } catch { /* the pack has no SKILL.md or it cannot be read: skip it */ }
+        const head = await readHead(file);
+        if (head === null) continue;
+        const parsed = parseFrontmatter(head);
+        if (!parsed.body.trim() && !parsed.name && !parsed.description) continue;
+        skills.push({
+            name: parsed.name || entry.name,
+            description: parsed.description || '',
+            path: file,
+            metadata: parsed.metadata,
+        });
     }
     return skills;
 }
 
 /**
+ * The stamp of the directories of the skills: the moment they were changed.
+ *
+ * The catalogue is asked for once per role and once per run, and the packs of a house do
+ * not change between the roles of a run. The stamp says whether they did: a new pack
+ * changes the folder it lives in, and the folder is stamped.
+ *
+ * @param {string[]} dirs
+ * @returns {Promise<string>}
+ * @ai.hint io
+ */
+async function stampOf(dirs) {
+    const parts = [];
+    for (const dir of dirs) {
+        const info = await stat(dir).catch(() => null);
+        parts.push(`${dir}:${info?.mtimeMs ?? 0}:${info?.size ?? 0}`);
+    }
+    return parts.join('|');
+}
+
+/**
+ * The catalogue of the installed skills, cached by the stamp of the folders.
+ */
+const catalogueCache = new Map();
+
+/**
  * Every skill pack the project may use, without the repeats.
+ *
+ * The answer holds the catalogue of the packs: the name, the description and the path of
+ * every one of them. The body of a pack is not here — the model opens it with
+ * `read_skill`, and a catalogue that carries every body of every pack is a prompt that
+ * nobody can afford.
+ *
  * @param {string} root the project directory
  * @param {{ extraDirs?: string[], env?: object }} [options]
- * @returns {Promise<Array<{ name: string, description: string, body: string, path: string, metadata: object }>>}
+ * @returns {Promise<Array<{ name: string, description: string, path: string, metadata: object }>>}
  * @exports
  * @ai.hint io
  */
 export async function discoverSkills(root, { extraDirs = [], env = process.env } = {}) {
     const dirs = [...skillDirectories(root, env), ...extraDirs];
+    const stamp = await stampOf(dirs);
+    const cached = catalogueCache.get(stamp);
+    if (cached) { return cached; }
     const all = [];
     for (const dir of dirs) all.push(...await discoverInDir(dir));
     const seen = new Set();
-    return all.filter((skill) => {
+    const out = all.filter((skill) => {
         if (seen.has(skill.name)) return false;
         seen.add(skill.name);
         return true;
     });
+    catalogueCache.set(stamp, out);
+    // The cache holds one stamp per state of the folders: a folder that changed leaves
+    // its old stamp behind, and the old one is a memory of a state that is gone.
+    if (catalogueCache.size > 8) {
+        const oldest = catalogueCache.keys().next().value;
+        if (oldest !== stamp) { catalogueCache.delete(oldest); }
+    }
+    return out;
 }
 
 /**

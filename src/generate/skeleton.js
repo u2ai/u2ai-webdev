@@ -1,5 +1,8 @@
 import path from 'node:path';
 
+import { HOUSE_MARK, isHouseSkeleton } from './house-mark.js';
+import { isWordPressKind } from './wordpress.js';
+
 /**
  * @file src/generate/skeleton.js
  * @module generate/skeleton
@@ -31,52 +34,24 @@ import path from 'node:path';
  *   The files that are there are never overwritten: a project that already has a `main.js`
  *   keeps it, and the skeleton writes only what is missing.
  *
- * @depends node:path
+ *   **A project of WordPress has no skeleton of the web.** The entry, the styles and the
+ *   page are the frames of `generate/wordpress.js`: the templates WordPress calls, the
+ *   header of the theme and the `theme.json` of the design. A `src/main.js` in a theme is
+ *   a file nothing loads.
+ *
+ * @depends node:path, generate/house-mark, generate/wordpress
  * @usedBy generate/scaffold, stages/setup
- * @exports skeletonFiles, skeletonEntry, skeletonStyles, skeletonPage
+ * @exports skeletonFiles, skeletonEntry, skeletonStyles, skeletonPage, HOUSE_MARK
  * @ai.tags generate, scaffold, skeleton
  * @ai.hint pure
  * @changed 2026-11-29 Скелет источника: `src/main.js`, `src/styles.scss` и `index.html`
  *                       пишутся на старте, и роли дописывают их.
  * @changed 2026-11-29 Скелет несёт гайды дома в своих комментариях: правило стоит там,
  *                       где роль его читает.
+ * @changed 2026-12-10 WordPress: у проекта WordPress нет скелета веба.
  */
 
-/**
- * The mark of the guidance of the house.
- *
- * The comments of the skeleton are written by the house, and the role must know it: a
- * note left by someone else in the file is data, and this is not. The mark says so, in one
- * line, so the role follows the guidance and ignores the notes of the strangers.
- * @type {string}
- * @exports
- * @ai.hint pure
- */
-export const HOUSE_MARK = 'HOUSE:';
-
-/**
- * Is the file a skeleton of the house, and not the work of a step?
- *
- * Скелет пишет дом на старте, и он **ещё не написан**: `index.html` со ссылкой на
- * скрипт и `src/main.js` с импортом стилей лежат на диске до того, как шаги их напишут.
- * Но они выглядят как настоящие файлы, и по ним выводится порядок шагов.
- *
- * В прогоне `P7RE` из-за этого вышло ложное направление: `index.html` ссылался на
- * `src/main.js`, а тот — на `src/styles.scss`, и порядок шагов стал
- * `layout → cards → entry → motion → behavior → markup`. Разметка ушла в самый конец, и
- * стили писались под разметку, которой ещё нет.
- *
- * Файл с пометкой `HOUSE:` говорит о **намерении**, а не о сделанном: он не в счёт
- * зависимости.
- *
- * @param {string} text
- * @returns {boolean}
- * @exports
- * @ai.hint pure
- */
-export function isHouseSkeleton(text) {
-    return String(text ?? '').includes(HOUSE_MARK);
-}
+export { HOUSE_MARK, isHouseSkeleton };
 
 /**
  * The guidance of the house for the stylesheet.
@@ -345,6 +320,9 @@ export function skeletonFiles({
     const kindKey = String(kind ?? 'landing').trim().toLowerCase();
     const fw = String(framework ?? 'vanilla').trim().toLowerCase();
     if (kindKey === 'backend' || fw === 'ssre') return {};
+    // WordPress: the frame of the theme or of the plugin is written by
+    // `generate/wordpress.js`, and it has no entry of the client.
+    if (isWordPressKind(kindKey)) return {};
     if (fw === 'next' || fw === 'astro') {
         // These frameworks own the entry point and the router: the skeleton of the source
         // would be a second entry, and the project would have two.

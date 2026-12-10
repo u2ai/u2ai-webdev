@@ -231,5 +231,8 @@ test('the size of a picture is read from the header', () => {
 });
 
 test('the kinds of a generation are the known ones', () => {
-    assert.deepEqual([...GENERATION_KINDS], ['landing', 'site', 'backend', 'app', 'component']);
+    assert.deepEqual([...GENERATION_KINDS], [
+        'landing', 'site', 'backend', 'app', 'component',
+        'wordpress-theme', 'wordpress-plugin', 'wordpress-block',
+    ]);
 });

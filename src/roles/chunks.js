@@ -37,6 +37,7 @@ import { CODE_RULES, CODE_TOOL_RULES } from './coder.js';
 import { BUILDER_RULES, BUILDER_TOOL_RULES } from './builder.js';
 import { ARTIST_RULES, ARTIST_TOOL_RULES } from './artist.js';
 import { SVG_RULES, SVG_TOOL_RULES, IMAGE_RULES } from './editor.js';
+import { PHP_RULES, PHP_TOOL_RULES } from './php.js';
 
 /**
  * Моменты работы роли, в которые приходят части инструкции.
@@ -59,6 +60,7 @@ export const KINDS = Object.freeze({
     IMAGE: 'image',
     MARKUP: 'markup',
     CODE: 'code',
+    PHP: 'php',
 });
 
 /** Вид файла по его расширению. */
@@ -86,6 +88,7 @@ const KIND_OF = Object.freeze({
     '.tsx': KINDS.CODE,
     '.vue': KINDS.CODE,
     '.svelte': KINDS.CODE,
+    '.php': KINDS.PHP,
 });
 
 /**
@@ -289,6 +292,10 @@ export function chunksFor({ role = '', phase = PHASES.READ, files = [], tools = 
             out.push({ id: 'code', text: CODE_RULES });
             out.push({ id: 'code-tools', text: CODE_TOOL_RULES });
         }
+        if (kinds.has(KINDS.PHP)) {
+            out.push({ id: 'php', text: PHP_RULES });
+            out.push({ id: 'php-tools', text: PHP_TOOL_RULES });
+        }
         if (kinds.has(KINDS.SVG)) {
             out.push({ id: 'svg', text: SVG_RULES });
             out.push({ id: 'svg-tools', text: SVG_TOOL_RULES });
@@ -305,6 +312,7 @@ export function chunksFor({ role = '', phase = PHASES.READ, files = [], tools = 
         if (kinds.has(KINDS.STYLE)) out.push({ id: 'styles', text: STYLE_RULES });
         if (kinds.has(KINDS.MARKUP)) out.push({ id: 'markup', text: MARKUP_RULES });
         if (kinds.has(KINDS.CODE)) out.push({ id: 'code', text: CODE_RULES });
+        if (kinds.has(KINDS.PHP)) out.push({ id: 'php', text: PHP_RULES });
         if (kinds.has(KINDS.SVG)) out.push({ id: 'svg', text: SVG_RULES });
         if (kinds.has(KINDS.IMAGE)) out.push({ id: 'image', text: IMAGE_RULES });
     }

@@ -66,7 +66,11 @@ export const ENUMS = Object.freeze({
   /** How the pace dials move. */
   paceModes: Object.freeze(['auto', 'speed', 'quality']),
   /** The kinds of a generation task. */
-  generationKinds: Object.freeze(['landing', 'site', 'backend', 'app', 'component']),
+  generationKinds: Object.freeze([
+    'landing', 'site', 'backend', 'app', 'component',
+    // WordPress: a theme, a plugin and a plugin of a block.
+    'wordpress-theme', 'wordpress-plugin', 'wordpress-block',
+  ]),
   /** The policy of the confirmations before the run writes into the project. */
   approvalLevels: Object.freeze(['ask', 'read', 'write', 'all']),
   /** How the files are taken out of the answers of the roles. */
@@ -75,7 +79,7 @@ export const ENUMS = Object.freeze({
   documentationSources: Object.freeze([
     'cssUnits', 'cssShapes', 'cssGrid', 'cssFlex', 'cssFonts', 'cssColors',
     'cssMotion', 'svg', 'htmlSemantics', 'a11y', 'wcagColors',
-    'phosphorIcons', 'lucideIcons', 'googleFonts',
+    'phosphorIcons', 'lucideIcons', 'googleFonts', 'wordpress',
   ]),
 });
 

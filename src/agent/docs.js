@@ -271,6 +271,30 @@ Rules for writing:
 - load the weights the design uses, in one request: \`family=Inter:wght@400;500;600\`;
 - always declare the fallbacks: \`font-family: 'Inter', system-ui, sans-serif\`;
 - the file of the font goes into the project, not into a request to a third party at runtime.`,
+
+    wordpress: `# WordPress
+
+<https://developer.wordpress.org/>
+<https://make.wordpress.org/coding-standards/wordpress-coding-standards/>
+
+WordPress is a runtime, not a library: the code runs inside a WordPress that someone else
+installs, and the plugin or the theme has to live with every WordPress it meets.
+
+The API is the contract:
+- a hook, never a call of another plugin: \`add_action()\`, \`add_filter()\`;
+- the output is escaped: \`esc_html()\`, \`esc_attr()\`, \`esc_url()\`, \`wp_kses_post()\`;
+- the input is sanitized: \`sanitize_text_field()\`, \`sanitize_email()\`, \`absint()\`;
+- the query is prepared: \`$wpdb->prepare()\` with the placeholders \`%s\` and \`%d\`;
+- the capability is checked: \`current_user_can()\`, and a nonce protects the form:
+  \`wp_nonce_field()\` and \`wp_verify_nonce()\`;
+- the string is translatable: \`__()\`, \`esc_html__()\`, with the text domain of the project.
+
+The naming is the isolation: every function, class, constant, option and meta key begins with
+the prefix of the project. Two plugins live in one WordPress, and a name without a prefix
+belongs to both of them.
+
+The PHP is checked by the machine: \`php -l\` parses the file and says nothing when the file is
+good. Never judge the syntax of PHP by reading it.`,
 });
 
 /**
