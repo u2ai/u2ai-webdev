@@ -183,10 +183,12 @@ export function skillDirectoryGroups(root, env = process.env) {
     const home = env.HOME || env.USERPROFILE || '';
     return [
         { dir: path.join(root, '.agents', 'skills'), kind: 'project' },
+        { dir: path.join(root, 'skills'), kind: 'project' },
         { dir: path.join(root, '.koda', 'skills'), kind: 'project' },
         { dir: path.join(root, '.claude', 'skills'), kind: 'project' },
         { dir: path.join(root, '.rules', 'skills'), kind: 'project' },
         { dir: path.join(home, '.agents', 'skills'), kind: 'home' },
+        { dir: path.join(home, '.openclaw', 'skills'), kind: 'home' },
         { dir: builtinSkillsDir(), kind: 'builtin' },
     ];
 }
@@ -319,7 +321,10 @@ export async function discoverInDir(dir) {
         return skills;
     }
     for (const entry of entries) {
-        if (!entry.isDirectory()) continue;
+        // A link is a folder too: the installer of the family of the agents links the packs
+        // to the folders of the agents, and a link that is not a folder is a pack that
+        // nobody sees.
+        if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
         const file = path.join(dir, entry.name, 'SKILL.md');
         const head = await readHead(file);
         if (head === null) continue;

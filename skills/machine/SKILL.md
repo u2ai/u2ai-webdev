@@ -233,6 +233,68 @@ The tool `web_guidance` of the house is the other one: it is the **standards** o
 modern web (the accessibility, the CSS, the HTML, the forms, the performance), and it is
 the right tool before writing a dialog, a form or a table.
 
+## The MCP servers of the house
+
+The house talks to the servers of MCP that are listed in `~/.ai-serve/mcp.json`. The entry
+is free: **a program of the machine** or **an address**.
+
+```json
+{
+  "servers": [
+    { "name": "everything", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-everything"], "env": {} },
+    { "name": "a-service", "url": "https://host/mcp", "token": "the-bearer-token", "headers": { "X-Api-Key": "the-key" } }
+  ]
+}
+```
+
+- `command` + `args` — a program of the machine that speaks MCP over stdio. `npx` is the
+  usual one: `npx -y @scope/server --flag value`.
+- `url` + `token` + `headers` — a server over HTTP. The token goes into the header
+  `Authorization: Bearer`, and the headers are the rest.
+- `env` — the environment of the program (`KEY=value`).
+- `cwd` — the folder of the program; empty = the folder of the run.
+- `timeoutMs` — the time of one call; the default is 60000.
+- `enabled: false` — the server stays in the list, and it is not connected.
+
+The commands of the editor: **MCP: Add an arbitrary server**, **MCP: The list of the
+servers**, **MCP: Remove a server**. The server is connected when the agent starts.
+
+**The transport of the house asks for the stream of events** (`Accept: application/json,
+text/event-stream`) and reads it: the servers of WordPress answer a stream, and a request
+that asks for the JSON alone is refused by them.
+
+## The packs of the skills
+
+The house reads the layouts of the family of the agents:
+
+| The layout | The project | The home |
+|---|---|---|
+| OpenCode, Codex, Cursor | `.agents/skills/` | `~/.agents/skills/` |
+| OpenClaw | `skills/` | `~/.openclaw/skills/` |
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` |
+
+A pack is a folder with a `SKILL.md` in it: the frontmatter (the `name` and the
+`description`) and the body. The pack of the project wins over the pack of the home.
+
+**The installer of the family** is the CLI `skills`:
+
+```sh
+npx skills add WordPress/agent-skills --skill wp-plugin-development --agent openclaw --copy --yes
+npx skills add @scope/package --skill '*' --agent '*' -y     # all of them
+npx skills add C:\path\to\the\packs --agent opencode --copy -y
+npx skills list                                               # what is installed
+npx skills find                                                # the search of the directory
+```
+
+- the source is a repository of GitHub (`owner/repo`), a package of npm, or a folder;
+- `--skill` takes the names or the patterns (`wp-*`), `--agent` takes the agent whose
+  folders the packs go into, `-g` makes them global;
+- **`--copy` and not a link**: the house reads the packs as the files of a folder, and a
+  link is a folder for the reader of a directory only sometimes.
+
+The commands of the editor: **Skills: Install the packs of a source** and **Skills: The
+packs of the project and of the home**.
+
 ## The order of the work
 
 1. **Read the project first.** The rules of the project, its skills, its configs.
