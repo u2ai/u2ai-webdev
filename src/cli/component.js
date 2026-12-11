@@ -130,7 +130,7 @@ export async function componentCommand(ctx) {
             const tag = at > 0 ? raw.slice(0, at).toLowerCase() : raw.toLowerCase();
             const version = at > 0 ? raw.slice(at + 1) : null;
             if (!tag) throw new UsageError('Укажите тег: ai-webdev component rm <tag>[@версия]');
-            const result = registry.remove(tag, { version, keepFiles: Boolean(flags['keep-files']) });
+            const result = await registry.remove(tag, { version, keepFiles: Boolean(flags['keep-files']) });
             if (!result.removed.length) {
                 write(`Компонент не найден: ${tag}${version ? `@${version}` : ''}\n`);
                 return 1;

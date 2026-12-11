@@ -65,7 +65,9 @@ test('the ladder of the budget stands above the model in the family', () => {
     const config = configFor();
     assert.deepEqual(familyLadder(config, 'openai/gpt-6.1-terra'), ['openai/gpt-6.2-sol']);
     assert.deepEqual(familyLadder(config, 'openai/gpt-6.2-sol'), []);
-    assert.deepEqual(familyLadder(config, 'minimax/minimax-m3.1-flash'), []);
+    // The MiniMax is a family of the house: the M4 stands above the flash.
+    assert.deepEqual(familyLadder(config, 'minimax/minimax-m3.1-flash'), ['minimax/minimax-m4']);
+    assert.deepEqual(familyLadder(config, 'minimax/minimax-m4'), []);
 });
 
 test('the ladder of the family joins the chain of the fallback', () => {
@@ -110,6 +112,7 @@ test('the group of the house is a list of members with the limits of their conte
         'google/gemini-3.8-flash',
         'minimax/minimax-m3.1-flash',
         'z-ai/glm-5.3-flashx',
+        'qwen/qwen4-35b-a3b',
     ]);
     assert.equal(members[1].maxContext, 100_000);
     assert.equal(members[0].maxContext, null);
@@ -142,7 +145,7 @@ test('the peers of the group stand behind the model in the chain of the fallback
     const config = configFor();
     assert.deepEqual(
         groupLadder(config, 'openai/gpt-6-luna'),
-        ['anthropic/claude-haiku-5.5', 'google/gemini-3.8-flash', 'minimax/minimax-m3.1-flash', 'z-ai/glm-5.3-flashx'],
+        ['anthropic/claude-haiku-5.5', 'google/gemini-3.8-flash', 'minimax/minimax-m3.1-flash', 'z-ai/glm-5.3-flashx', 'qwen/qwen4-35b-a3b'],
     );
     assert.ok(fallbackChain(config, 'openai/gpt-6-luna').includes('anthropic/claude-haiku-5.5'));
 });

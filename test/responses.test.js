@@ -211,12 +211,14 @@ test('the Gemini is the alternative to the Kimi and the Kimi is the fallback', (
         fallbackChain(defaults, 'minimax/minimax-m3.1-flash'),
         [
             'minimax/minimax-m3.1-flash',
+            'minimax/minimax-m4',
             'openai/gpt-6-luna',
             'anthropic/claude-haiku-5.5',
             'google/gemini-3.8-flash',
             'z-ai/glm-5.3-flashx',
+            'qwen/qwen4-35b-a3b',
             'moonshotai/kimi-k3.1-pro',
         ],
-        'the peers of the group of small models stand before the catch-all chain',
+        'the ladder of the family and the peers of the group of small models stand before the catch-all chain',
     );
 });

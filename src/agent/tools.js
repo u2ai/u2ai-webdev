@@ -25,7 +25,6 @@
 
 import path from 'node:path';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import JSON5 from 'json5';
 import { toolSpecs as buildSpecs } from './tool-specs.js';
 import { listFiles, readTextFile, findLines, patchFile, searchFiles, writeTextFile, replaceInFile, deleteFile, makeDirectory, copyPath } from './fs-tools.js';
@@ -73,6 +72,24 @@ import { runMagick } from './image-magick.js';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';
 export { WINDOWS_EXTENSIONS, quoteWindowsArg, findProgram, killTree } from './programs.js';
+
+/**
+ * Есть ли файл на диске — **асинхронно**.
+ *
+ * Роль зовёт инструмент на каждом шаге, и шаг не должен стоять на проверке одного пути:
+ * поток дома один, и синхронная проверка держит его на время обращения к диску.
+ * @param {string} file
+ * @returns {Promise<boolean>}
+ * @ai.hint io
+ */
+async function isThere(file) {
+    try {
+        await stat(file);
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 /** Инструменты, ответы которых стоит помнить: они читают одно и то же. */
 const CACHEABLE = new Set(['read_file']);
@@ -951,7 +968,7 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     const { abs } = await resolveInside(root, target, { allowRoot: false });
                     // Файла нет — это факт о проекте, а не поломка инструмента: его пишет
                     // другая роль, и ждать его бессмысленно.
-                    if (!existsSync(abs)) {
+                    if (!(await isThere(abs))) {
                         // Но в памяти прогона он может быть: файл, который шаг сделал, но
                         // который не дошёл до диска. Он отдаётся оттуда, и роль видит
                         // свою работу, а не пустоту.
@@ -1232,7 +1249,7 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 const source = await resolveInside(root, String(args.source ?? ''), { allowRoot: false });
                 const destination = await writePath(args.destination);
                 // Источника нет — это факт о проекте, а не поломка: файла ещё не написали.
-                if (!existsSync(path.join(root, source.rel))) {
+                if (!(await isThere(path.join(root, source.rel)))) {
                     return `Источник ${source.rel} не найден: его ещё нет на диске. Посмотри, кто его `
                         + 'пишет (список файлов шага и отчёт плана), и не жди его: сделай свою часть '
                         + 'работы и скажи в ответе, что источника не было.';

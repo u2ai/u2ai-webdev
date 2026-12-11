@@ -20,7 +20,7 @@
 
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -318,11 +318,15 @@ export function openRegistry({ file, dir }) {
 
         /**
          * Forget a component. The last argument keeps the sources on the disk.
+         *
+         * The removal of the files is **asynchronous**: a folder of sources is a tree, and
+         * a tree is removed by many calls to the disk. The thread of the house is one, and
+         * it must not stand still while the disk walks that tree.
          * @param {string} tag
          * @param {{ version?: string|null, keepFiles?: boolean }} [options]
-         * @returns {{ removed: string[], kept: string }}
+         * @returns {Promise<{ removed: string[], kept: string }>}
          */
-        remove(tag, { version = null, keepFiles = false } = {}) {
+        async remove(tag, { version = null, keepFiles = false } = {}) {
             const found = api.get(tag, version);
             if (!found) return { removed: [], kept: '' };
             const rows = version
@@ -333,10 +337,8 @@ export function openRegistry({ file, dir }) {
             if (!keepFiles) {
                 const root = path.join(dir, found.tag);
                 const stillThere = db.prepare('SELECT id FROM components WHERE dir LIKE ?').get(`${root}%`);
-                // Synchronous on purpose: the caller must see the directory gone by the time
-                // remove() returns.
                 if (!stillThere) {
-                    try { rmSync(root, { recursive: true, force: true }); } catch { /* already gone */ }
+                    try { await rm(root, { recursive: true, force: true }); } catch { /* already gone */ }
                 }
             }
             return { removed: rows.map((item) => `${item.tag}@${item.version}`), kept: found.dir };

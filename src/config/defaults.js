@@ -265,6 +265,9 @@ export const defaults = {
     gpt: ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol'],
     gemini: ['google/gemini-4-hydrogen', 'google/gemini-4-neon'],
     claude: ['anthropic/claude-haiku-5.5', 'anthropic/claude-sonnet-5.5'],
+    minimax: ['minimax/minimax-m3.1-flash', 'minimax/minimax-m4'],
+    glm: ['z-ai/glm-5.3-flashx', 'z-ai/glm-5.4'],
+    qwen: ['qwen/qwen4-35b-a3b', 'qwen/qwen4-max'],
   },
   /**
    * The groups of models: a named list of models of one kind — the small and the budget
@@ -283,6 +286,7 @@ export const defaults = {
       { model: 'google/gemini-3.8-flash' },
       { model: 'minimax/minimax-m3.1-flash' },
       { model: 'z-ai/glm-5.3-flashx' },
+      { model: 'qwen/qwen4-35b-a3b' },
     ],
   },
 

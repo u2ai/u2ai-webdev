@@ -1057,6 +1057,18 @@ export async function runRole({
             { facilities: accessFacilityDescriptions() },
         )}`;
     }
+    // **The external servers of MCP.** Their tools are in the catalogue with the prefix
+    // `mcp_<server>_`: the WordPress of the user, Figma, the browser, the files. A role that
+    // has not met them may not know what they are, so they are named — and only when they
+    // are really there, because a note about a tool that is not published is a lie.
+    const mcpSpecs = specs.filter((spec) => String(spec?.name ?? '').startsWith('mcp_'));
+    if (mcpSpecs.length) {
+        const servers = Array.isArray(runContext?.mcp)
+            ? [...new Set(runContext.mcp.map((connection) => String(connection?.name ?? '')).filter(Boolean))]
+            : [];
+        const names = servers.length ? ` (${servers.join(', ')})` : '';
+        instructions += `\n\nExternal MCP servers are connected${names}. Their tools are in the catalogue with the prefix \`mcp_<server>_\`. Call them like any other tool — they reach the outside world (the site of the user, Figma, the browser, the files), and their answers are facts about it, not guesses. A program of \`code_mode\` may call them too, by the same names.`;
+    }
     if (hasActionTools) {
         instructions += '\n\nBefore writing files or using any action-capable tool, call `write_ready` first. Until then, only the read tools are available. After `write_ready`, the writing tools are open: write every file of the step in one turn — several `write_file` calls together are the cheapest way. In `write_ready` you may name `outputTokens`: your estimate of how many output tokens the write of the step will take. It sizes the budget of the write — the run clamps it between the half of the budget and the whole budget, so an honest guess costs you nothing. If you do not know the size, leave the field out: the write then gets the whole budget.';
         instructions += '\n\n**The back request — the cheapest way to write a file.** In `write_ready` you may name `path` and `prompt` together: the path of one file of the step, and what that file must contain. The run then asks the model for the text of that file **in a separate request of its own**, with the budget of the write, and writes the file on the disk: the text of the file never passes through your context. Prefer it to `write_file` — the file is written either way, and the back request is cheaper. When the file already exists and you know the lines that must change, name `from` and `to` with them: the run sends the model that place of the file, and the model answers with the changed lines only — the rest of the file is not even read. Write the file yourself with `write_file` only when you have to change a specific place of a file that already exists and you do not know its lines, or when the back request failed.';

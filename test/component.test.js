@@ -177,7 +177,7 @@ test('the registry publishes, finds and removes a component', async () => {
         const versions = registry.versions('ui-calendar');
         assert.deepEqual(versions, ['1.2.0']);
 
-        const removed = registry.remove('ui-calendar');
+        const removed = await registry.remove('ui-calendar');
         assert.deepEqual(removed.removed, ['ui-calendar@1.2.0']);
         assert.equal(registry.get('ui-calendar'), null);
     } finally {
