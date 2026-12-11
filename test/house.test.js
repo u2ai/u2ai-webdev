@@ -206,9 +206,12 @@ test('старое содержимое переживает упавшую за
     try {
         const file = path.join(root, 'state.json');
         await writeFileAtomic(file, 'old\n');
-        // Запись в каталог падает: временный файл не заменяет цель.
+        // Запись в каталог падает: временный файл не заменяет цель. Каталог **не пуст**:
+        // переименование файла поверх пустого каталога одни файловые системы разрешают
+        // (RAM-диск), а другие — нет (NTFS), и тест не должен зависеть от диска.
         const target = path.join(root, 'locked');
         await mkdir(target, { recursive: true });
+        await writeFile(path.join(target, 'inside.txt'), 'the directory is not empty\n', 'utf8');
         await assert.rejects(async () => writeFileAtomic(target, 'new\n'));
         assert.equal(await readFile(file, 'utf8'), 'old\n');
         const left = await readdir(root);
@@ -223,9 +226,10 @@ test('json-файл пишется целиком: старый json переж�
     try {
         const file = path.join(root, 'package.json');
         await writeFileAtomic(file, '{"name":"old"}\n');
-        // Цель — каталог: переименование временного файла на неё падает.
+        // Цель — непустой каталог: переименование временного файла на неё падает везде.
         const target = path.join(root, 'locked');
         await mkdir(target, { recursive: true });
+        await writeFile(path.join(target, 'inside.txt'), 'the directory is not empty\n', 'utf8');
         await assert.rejects(async () => writeFileAtomic(target, '{"name":"new"}\n'));
         // Старый json цел и читается.
         assert.equal(JSON.parse(await readFile(file, 'utf8')).name, 'old');

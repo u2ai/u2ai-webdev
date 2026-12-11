@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 
-import { stepsForRole, applyFiles, laterSteps, missingFiles, roleWorkOnDisk, stepReportPath, readStepReport, readStepReports, stepScope, inScope, orderOfWork, runStepStage, stepsOfStage, filesBlock, clipText } from '../src/stages/step.js';
+import { stepsForRole, applyFiles, laterSteps, missingFiles, roleWorkOnDisk, stepReportPath, passReportPath, readStepReport, readStepReports, stepScope, inScope, orderOfWork, runStepStage, stepsOfStage, filesBlock, clipText } from '../src/stages/step.js';
 import { writeStage, styleTokensText } from '../src/stages/write.js';
 import { collectInputs } from '../src/inputs/index.js';
 
@@ -502,10 +502,15 @@ test('the work of a role that was lost is not on the disk', async () => {
     });
     assert.equal(await roleWorkOnDisk({ root, config, id: 'run-1', plan: PLAN, role: 'coder' }), true);
 
-    // The answer of the role was never written: the file still holds the old one.
-    const old = new Date(Date.now() - 60_000);
+    // The answer of the role was never written: the file still holds the old one, and it is
+    // **not** newer than the report of the step — so it is a loss, and not the work of a
+    // later stage.
+    //
+    // The time is moved **forward on the report**, and not backward on the file: a RAM disk
+    // may ignore a time that goes back, and the test must not depend on the disk.
     await writeFile(path.join(root, 'src', 'main.js'), '// the old file\n', 'utf8');
-    await utimes(path.join(root, 'src', 'main.js'), old, old);
+    const later = new Date(Date.now() + 60_000);
+    await utimes(passReportPath(root, config, 'run-1', 'code-1', 'coder', 'full'), later, later);
     assert.equal(await roleWorkOnDisk({ root, config, id: 'run-1', plan: PLAN, role: 'coder' }), false);
 });
 
