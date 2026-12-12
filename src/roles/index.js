@@ -33,6 +33,7 @@
  * @changed 2026-11-25 `wordsOfAnswer` читает слова роли, а не текст написанных ею файлов.
  */
 
+import { randomUUID } from 'node:crypto';
 import { parseResponse, textPart, imagePart } from '@u2ai/shared/openai-responses';
 import { assetPart, scrubDataUrls, sniffType } from '@u2ai/shared/data-urls';
 import { VISION_INSTRUCTIONS } from '@u2ai/shared/vision';
@@ -842,7 +843,7 @@ export async function pictureParts(root, text) {
  *   context?: object, root?: string, env?: object, toolset?: object, maxTurns?: number,
  *   signal?: AbortSignal|null, notify?: (event: object) => void, runContext?: object|null,
  *   stage?: string|null, schemaChannel?: string|null, depth?: number, inputChannel?: object|null,
- *   phase?: 'work'|'polish' }} request
+ *   phase?: 'work'|'polish', sessionId?: string|null }} request
  * @returns {Promise<{ role: string, text: string, data: object|null, toolCalls: object[],
  *   turns: number, usage: object|null, model: string|null, stopped: string }>}
  * @exports
@@ -868,8 +869,15 @@ export async function runRole({
     depth = 0,
     inputChannel = null,
     phase: initialPhase = 'work',
+    sessionId: askedSession = null,
 }) {
     if (!client?.responses) throw new Error('Клиент API не передан.');
+    // **The session of the role.** The turns of one role are one dialog, and the provider
+    // groups them by the id. The caller may name the session — then the whole workflow of
+    // the caller is one group — and a role that is given none makes its own.
+    const sessionId = (typeof askedSession === 'string' && askedSession.trim()
+        ? askedSession.trim()
+        : randomUUID()).slice(0, 256);
     inputChannel ??= runContext?.input ?? null;
     const key = String(role ?? '').trim().toLowerCase();
     const roleStage = stage ?? key;
@@ -1404,6 +1412,8 @@ export async function runRole({
                 // model that is thinking. The silence of the terminal is not the hang of the run.
                 stream: true,
                 onEvent: notify,
+                // The turns of this role are one dialog: the provider groups them by the id.
+                sessionId,
             });
         } finally {
             offSkip();

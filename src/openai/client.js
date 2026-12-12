@@ -22,7 +22,7 @@ import { getModelProfile, snapEffort } from '@u2ai/shared/model';
 import { resolveModelRef } from '@u2ai/shared/model-refs';
 import {
     CHAT_PATH, chatGaps, createChatStreamReducer, normalizeChatResult,
-    responsesRouteUnsupported, stripRejectedFields, toChatBody,
+    responsesRouteUnsupported, stripRejectedFields, stripRejectedResponsesFields, toChatBody,
 } from '@u2ai/shared/openai-chat';
 
 /** Statuses worth another try on the same backend. */
@@ -53,6 +53,24 @@ const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 
 const textOf = (value) => (typeof value === 'string' ? value : '');
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * The header that carries the session when the host refused the field in the body.
+ *
+ * RouterAI takes the session both ways: as `session_id` in the body and as the header
+ * `X-Session-Id`. A host that refuses the field by name may still read the header, and a
+ * host that knows neither ignores a header it does not know — so the session survives the
+ * refusal instead of being thrown away with the field.
+ * @param {object} body the body before the field went away
+ * @param {string[]} removed the fields the host refused by name
+ * @returns {object|null} the headers of the repeated request
+ * @ai.hint pure
+ */
+function sessionHeader(body, removed) {
+    const id = textOf(body?.session_id);
+    if (!Array.isArray(removed) || !removed.includes('session_id') || !id) return null;
+    return { 'X-Session-Id': id };
+}
 
 /**
  * Normalize a base URL and require a path that ends with `/`.
@@ -247,6 +265,7 @@ export async function createClient({ config, env = process.env, signal = null, o
     async function send(backend, path, {
         method = 'POST', body = null, rawBody = null, contentType = 'application/json',
         signal: callSignal = null, stream = false, onEvent = null, idleTimeoutMs = null,
+        headers: extraHeaders = null,
     } = {}) {
         const root = normalizeBaseURL(backend.baseURL);
         const url = new URL(path, root);
@@ -257,6 +276,7 @@ export async function createClient({ config, env = process.env, signal = null, o
                 Authorization: `Bearer ${backend.apiKey ?? ''}`,
                 'X-Client-Request-Id': clientRequestId,
                 ...backend.headers,
+                ...(extraHeaders ?? {}),
             };
             if (rawBody !== null) headers['Content-Type'] = contentType;
             else if (body !== null) headers['Content-Type'] = 'application/json';
@@ -338,12 +358,12 @@ export async function createClient({ config, env = process.env, signal = null, o
     async function callBackend(backend, path, {
         method = 'POST', body = null, rawBody = null, contentType = 'application/json',
         signal: callSignal = null, stream = false, onEvent: callEvent = null, model = null,
-        idleTimeoutMs = null,
+        idleTimeoutMs = null, headers: extraHeaders = null,
     } = {}) {
         announce({ type: 'request.start', backend: backend.baseURL, path, model });
         const { res } = await send(backend, path, {
             method, body, rawBody, contentType, signal: callSignal, stream, onEvent: callEvent,
-            idleTimeoutMs,
+            idleTimeoutMs, headers: extraHeaders,
         });
         return stream
             ? await readStream(res.body, { kind: stream === 'chat' ? 'chat' : 'responses', model, onEvent: callEvent })
@@ -378,7 +398,7 @@ export async function createClient({ config, env = process.env, signal = null, o
     async function call(path, {
         method = 'POST', body = null, rawBody = null, contentType = 'application/json',
         kind = 'text', model = null, signal: callSignal = null, stream = false,
-        onEvent: callEvent = null, supports = null, idleTimeoutMs = null,
+        onEvent: callEvent = null, supports = null, idleTimeoutMs = null, headers: extraHeaders = null,
     } = {}) {
         const chain = resolveBackends(config, { kind, model, env });
         if (!chain.length) {
@@ -421,7 +441,7 @@ export async function createClient({ config, env = process.env, signal = null, o
                 try {
                     const answer = await callBackend(backend, path, {
                         method, body, rawBody, contentType, signal: callSignal, stream, onEvent: onStreamEvent, model,
-                        idleTimeoutMs,
+                        idleTimeoutMs, headers: extraHeaders,
                     });
                     record.attempts.push({ backend: backend.baseURL, ok: true, durationMs: Date.now() - attemptStarted });
                     record.response = redactBody(answer);
@@ -488,7 +508,8 @@ export async function createClient({ config, env = process.env, signal = null, o
         effort = null, summary = null,
         mode = null, maxOutputTokens = null, temperature = null, store = false, truncation = null,
         verbosity = null, stream = false, signal: callSignal = null, onEvent: callEvent = null,
-        previousResponseId = null, toolChoice = null, parallelToolCalls = null, idleTimeoutMs = null,
+        previousResponseId = null, sessionId = null, structuredOutputs = null, promptCacheKey = null,
+        toolChoice = null, parallelToolCalls = null, idleTimeoutMs = null,
     } = {}) {
         // The channel of the schema comes from the profile of the model: a model that is
         // pinned to a JSON answer never calls a tool, and the profile knows which models
@@ -507,6 +528,15 @@ export async function createClient({ config, env = process.env, signal = null, o
             model: wanted, instructions, input, parts, tools, schema, schemaName, schemaChannel: houseChannel, outputFormat, strict,
             effort: level, summary, mode,
             maxOutputTokens, temperature, store, truncation, verbosity, stream, previousResponseId,
+            // **The session of the provider.** The caller names it, or the config does: the
+            // requests of one run share the id, so the provider groups them.
+            sessionId: sessionId ?? config?.sessionId ?? null,
+            // **The switch of the strict schema** is the caller's, or the config's: it is not
+            // a field of every host, so nobody turns it on by default.
+            structuredOutputs: structuredOutputs ?? config?.structuredOutputs ?? null,
+            // **The key of the cache of the prompt** is the caller's, or the config's: the
+            // cache itself belongs to the host, and the key only steers it.
+            promptCacheKey: promptCacheKey ?? config?.promptCacheKey ?? null,
             toolChoice, parallelToolCalls,
         });
         const wantedModel = wanted;
@@ -520,21 +550,23 @@ export async function createClient({ config, env = process.env, signal = null, o
             return answer;
         } catch (error) {
             // A strict gateway may refuse one optional field of the request: the calls of the
-            // tools in parallel are one of them. Drop the field and repeat once — the run
-            // loses the parallel calls, not the step.
-            if (body.parallel_tool_calls === true) {
-                const { body: stripped, removed } = stripRejectedFields(body, error, ['parallel_tool_calls']);
+            // tools in parallel are one of them, and the fields of a gateway — `session_id`
+            // and `structured_outputs` — are the others. The field goes away and the call is
+            // repeated once: the run loses the field, not the step.
+            if (!responsesRouteUnsupported(error)) {
+                const { body: stripped, removed } = stripRejectedResponsesFields(body, error, ['parallel_tool_calls']);
                 if (removed.length) {
                     announce({ type: 'request.adjust', removed });
                     const answer = await call('responses', {
                         method: 'POST', body: stripped, kind: 'text', model: wantedModel, signal: callSignal,
                         stream: stream ? 'responses' : false, onEvent: callEvent, supports: 'responses',
                         idleTimeoutMs,
+                        headers: sessionHeader(body, removed),
                     });
                     return answer;
                 }
+                throw error;
             }
-            if (!responsesRouteUnsupported(error)) throw error;
             const gaps = chatGaps(body);
             if (gaps.length) {
                 announce({ type: 'transport.fallback', reason: `the host has no Responses API; dropped: ${gaps.join(', ')}` });
@@ -554,6 +586,7 @@ export async function createClient({ config, env = process.env, signal = null, o
                 const answer = await call(CHAT_PATH, {
                     method: 'POST', body: stripped, kind: 'text', model: wantedModel, signal: callSignal,
                     stream: stream ? 'chat' : false, onEvent: callEvent, supports: 'chat',
+                    headers: sessionHeader(chatBody, removed),
                 });
                 return normalizeChatResult(answer, { model: wantedModel });
             }
