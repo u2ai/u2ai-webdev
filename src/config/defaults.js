@@ -268,6 +268,10 @@ export const defaults = {
     minimax: ['minimax/minimax-m3.1-flash', 'minimax/minimax-m4'],
     glm: ['z-ai/glm-5.3-flashx', 'z-ai/glm-5.4'],
     qwen: ['qwen/qwen4-35b-a3b', 'qwen/qwen4-max'],
+    // The DeepSeek of the agent: the snapshot of the 14th of December 2026 — the card names
+    // the coding agents and the parallel calls of the tools. The family is the one of the
+    // server (`@u2ai/serve`): the lists of the house are the same in every package.
+    deepseek: ['deepseek/deepseek-v4.1-flash-1214'],
   },
   /**
    * The groups of models: a named list of models of one kind — the small and the budget

@@ -34,6 +34,9 @@ test('the family of the house is a list of models from the cheapest to the most 
     const config = configFor();
     assert.deepEqual(familyModels(config, 'gpt'), ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol']);
     assert.deepEqual(familyModels(config, 'nothing'), []);
+    // The DeepSeek of the agent is a family of one model: the snapshot of the 14th of December.
+    assert.deepEqual(familyModels(config, 'deepseek'), ['deepseek/deepseek-v4.1-flash-1214']);
+    assert.equal(resolveModelRef('family:deepseek', config), 'deepseek/deepseek-v4.1-flash-1214');
 });
 
 test('a family answers with the cheapest member that takes the effort', () => {
