@@ -1906,7 +1906,7 @@ export async function runRole({
                 });
             }
             if (call.name === 'ask_user' && inputChannel?.interactive) {
-                const callId = call.callId ?? call.id ?? `${call.name}-${calls.length}`;
+                const callId = call.apiCallId ?? call.callId ?? call.id ?? `${call.name}-${calls.length}`;
                 items.push({
                     type: 'function_call',
                     call_id: callId,

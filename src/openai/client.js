@@ -509,7 +509,7 @@ export async function createClient({ config, env = process.env, signal = null, o
         mode = null, maxOutputTokens = null, temperature = null, store = false, truncation = null,
         verbosity = null, stream = false, signal: callSignal = null, onEvent: callEvent = null,
         previousResponseId = null, sessionId = null, structuredOutputs = null, promptCacheKey = null,
-        toolChoice = null, parallelToolCalls = null, idleTimeoutMs = null,
+        toolChoice = null, parallelToolCalls = null, idleTimeoutMs = null, includeReasoning = null,
     } = {}) {
         // The channel of the schema comes from the profile of the model: a model that is
         // pinned to a JSON answer never calls a tool, and the profile knows which models
@@ -537,7 +537,10 @@ export async function createClient({ config, env = process.env, signal = null, o
             // **The key of the cache of the prompt** is the caller's, or the config's: the
             // cache itself belongs to the host, and the key only steers it.
             promptCacheKey: promptCacheKey ?? config?.promptCacheKey ?? null,
-            toolChoice, parallelToolCalls,
+            toolChoice: tools?.length ? (toolChoice ?? 'auto') : toolChoice,
+            parallelToolCalls: tools?.length ? (parallelToolCalls ?? true) : null,
+            includeReasoning: includeReasoning ?? config?.includeReasoning ?? true,
+            structuredOutputs: structuredOutputs ?? config?.structuredOutputs ?? true,
         });
         const wantedModel = wanted;
 
