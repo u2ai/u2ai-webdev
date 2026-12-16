@@ -28,6 +28,7 @@ import { role as assetsRole } from '../src/stages/assets.js';
 import { role as iconifyRole } from '../src/stages/iconify.js';
 import { openRegistry } from '../src/registry.js';
 import { ROLES, resolveRole } from '../src/roles/index.js';
+import { gptHouseConfig } from './helpers/house.js';
 import { defaults } from '../src/config.js';
 
 /** Стадии, которые берут шаги плана, и роль каждой из них. */
@@ -322,7 +323,7 @@ test('the name of a step tells its role, not only the extension of its files', (
 test('the artist works on the senior model of the family', () => {
     // Графика — работа старшей: рисунок и вырезка стоят дорого, и младшая модель на них
     // сгорает.
-    const config = structuredClone(defaults);
+    const config = gptHouseConfig();
     assert.equal(resolveRole('artist', config, { stage: 'graphics' }).model, 'openai/gpt-6.2-sol');
     // А движение — по-прежнему работа старшей.
     assert.equal(resolveRole('animator', config, { stage: 'write' }).model, 'openai/gpt-6.1-terra');

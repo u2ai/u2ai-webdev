@@ -16,6 +16,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { sightStage } from '../src/stages/sight.js';
 import { canRunSight } from '../src/cli/sight.js';
 import { defaults } from '../src/config/defaults.js';
+import { gptHouseConfig } from './helpers/house.js';
 
 /**
  * A raw answer of the model: the call of the schema with its arguments.
@@ -177,7 +178,7 @@ test('the stage of the sight tells the operator the model that works', async () 
         await writeFile(path.join(root, 'index.html'), '<!doctype html><html><body><p>x</p></body></html>', 'utf8');
         await writeFile(path.join(root, 'styles.scss'), 'body { color: red; }\n', 'utf8');
 
-        const config = structuredClone(defaults);
+        const config = gptHouseConfig();
         config.browser.stylingVision = 'always';
         config.browser.stylingVisionRounds = 1;
         config.browser.devServer = 'off';

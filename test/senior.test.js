@@ -17,6 +17,7 @@ import { runRole, resolveRole } from '../src/roles/index.js';
 import { askSenior, seniorInstructions } from '../src/agent/senior.js';
 import { TOOL_SPECS, toolSpecs } from '../src/agent/tool-specs.js';
 import { defaults } from '../src/config.js';
+import { gptHouseConfig } from './helpers/house.js';
 
 /**
  * A response with the calls of one turn.
@@ -72,8 +73,9 @@ test('the builder may ask the senior', () => {
 });
 
 test('the senior of the house is stronger than the role that asks it', () => {
-    const senior = resolveRole('advisor', defaults, { stage: 'advisor', phase: 'work' });
-    const builder = resolveRole('builder', defaults, { stage: 'write', phase: 'work' });
+    const config = gptHouseConfig();
+    const senior = resolveRole('advisor', config, { stage: 'advisor', phase: 'work' });
+    const builder = resolveRole('builder', config, { stage: 'write', phase: 'work' });
     // Разговор без разницы моделей — это разговор с самим собой.
     assert.notEqual(senior.model, builder.model);
     assert.equal(senior.effort, 'xhigh');
@@ -175,7 +177,7 @@ test('the role asks the senior in the middle of the work, and the answer lands i
     try {
         await runRole({
             client,
-            config: structuredClone(defaults),
+            config: gptHouseConfig(),
             role: 'builder',
             input: 'Make the page.',
             context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
@@ -233,7 +235,7 @@ test('the talk with the senior is available before the write gate', async () => 
     try {
         await runRole({
             client,
-            config: structuredClone(defaults),
+            config: gptHouseConfig(),
             role: 'builder',
             input: 'Make the page.',
             context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },
@@ -287,7 +289,7 @@ test('the talk with the senior is limited: a role does not ask without end', asy
     try {
         await runRole({
             client,
-            config: structuredClone(defaults),
+            config: gptHouseConfig(),
             role: 'builder',
             input: 'Make the page.',
             context: { step: { id: 'm1', title: 'Markup', files: ['index.html'], criteria: [] } },

@@ -78,8 +78,8 @@ test('the text of the look says what is to be drawn, and what is not', () => {
 
 test('the look is made by the junior model, and the drawing by the senior one', async () => {
     const { resolveRole } = await import('../src/roles/index.js');
-    const { defaults } = await import('../src/config.js');
-    const config = structuredClone(defaults);
+    const { gptHouseConfig } = await import('./helpers/house.js');
+    const config = gptHouseConfig();
 
     // Осмотр — всегда хвост семейства: платить старшей модели за осмотр — расточительство.
     // Вид работы не может её поднять: у осмотра нет вида работы.

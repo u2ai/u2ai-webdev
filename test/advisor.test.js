@@ -23,6 +23,7 @@ import { runStepStage } from '../src/stages/step.js';
 import { resolveRole } from '../src/roles/index.js';
 import { defaults } from '../src/config.js';
 import { mockApi, toolAnswer, schemaAnswer, codeData } from './helpers/role-api.js';
+import { gptHouseConfig } from './helpers/house.js';
 
 /**
  * A client that answers the requests of the roles.
@@ -43,8 +44,7 @@ async function clientFor(answers, advice = [], schema = 'markup') {
 }
 
 test('the adviser is the senior of the house, and it reads without writing', () => {
-    const config = structuredClone(defaults);
-    config.model = 'google/gemini-4-hydrogen';
+    const config = gptHouseConfig({ model: 'google/gemini-4-hydrogen' });
     // The ladder matters: without it the role takes the model of the run, and that is the
     // **first** model of the family — the junior one.
     assert.equal(resolveRole('advisor', config).model, 'openai/gpt-6.2-sol');

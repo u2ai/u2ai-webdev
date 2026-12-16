@@ -25,6 +25,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { runRole, resolveRole } from '../src/roles/index.js';
 import { defaults } from '../src/config.js';
 import { toolAnswer, schemaAnswer } from './helpers/role-api.js';
+import { gptHouseConfig } from './helpers/house.js';
 
 /**
  * A client that answers the turns of a role, one after another.
@@ -46,7 +47,7 @@ function clientFor(answers, requests) {
 }
 
 test('the styles are written by the senior model of the family', () => {
-    const config = structuredClone(defaults);
+    const config = gptHouseConfig();
     // Стили — старшая модель: страница дороже скрипта.
     const styles = resolveRole('builder', config, { stage: 'write', kind: 'style', phase: 'work' });
     assert.equal(styles.model, 'openai/gpt-6.2-sol');
@@ -78,7 +79,7 @@ test('the role keeps the tools of the write until every file of the step is writ
 
         await runRole({
             client,
-            config: { ...defaults, model: 'test-model' },
+            config: gptHouseConfig({ model: 'test-model' }),
             role: 'styler',
             input: 'Write the styles.',
             root,
@@ -117,7 +118,7 @@ test('the model of the work stays senior while the role writes the files of the 
 
         await runRole({
             client,
-            config: { ...defaults, model: 'test-model' },
+            config: gptHouseConfig({ model: 'test-model' }),
             role: 'styler',
             input: 'Write the styles.',
             root,

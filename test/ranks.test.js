@@ -16,11 +16,9 @@ import path from 'node:path';
 import { resolveRole, runRole } from '../src/roles/index.js';
 import { defaults } from '../src/config.js';
 import { startFakeApi } from './helpers/fake-api.js';
+import { gptHouseConfig } from './helpers/house.js';
 
-const configFor = (overrides = {}) => ({
-    ...structuredClone(defaults),
-    ...overrides,
-});
+const configFor = (overrides = {}) => gptHouseConfig(overrides);
 
 /**
  * A response with one tool call.

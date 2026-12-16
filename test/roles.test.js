@@ -798,7 +798,9 @@ test('reviewer config cannot restore tools outside the read-only allowlist', asy
             env: { HOME: home, USERPROFILE: home },
             requireFiles: false,
         });
-        const offered = client.requests[0].tools.map((tool) => tool.name);
+        // The schema of a model with `auto` travels as the call of the schema tool; a role
+        // without tools keeps it in the format of the text, and the tools list is absent.
+        const offered = (client.requests[0].tools ?? []).map((tool) => tool.name);
         assert.ok(!offered.includes('run_command'));
         assert.ok(!offered.some((name) => name.startsWith('mcp_')));
     } finally {
@@ -1445,7 +1447,9 @@ test('the loop of a role runs the tools and returns the answer', async () => {
         assert.ok(call.arguments.content.length <= 200);
         assert.equal(api.requests[0].max_output_tokens, quarterCap(config, 'builder'), 'the inspection/ready turn uses a quarter cap');
         assert.equal(api.requests[0].text?.verbosity, 'low');
-        assert.equal(api.requests[1].max_output_tokens, fullCap(config, 'builder'), 'the write turn restores the full cap');
+        // The coder has Code Mode: the write turn gets the budget of the write cap with the
+        // room of the program, not the bare cap of the model.
+        assert.equal(api.requests[1].max_output_tokens, codeModeCap(config, 'coder'), 'the write turn restores the full cap');
         assert.equal(api.requests[1].text?.verbosity, undefined);
         assert.ok(events.some((event) => event.type === 'role.write_ready'));
 
