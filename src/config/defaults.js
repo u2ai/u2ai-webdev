@@ -99,7 +99,7 @@ export const DOCUMENTATION_SOURCES = Object.freeze({
 export const defaults = {
   // --- API -----------------------------------------------------------------
   /** Text model for the role agents. */
-  model: 'family:gpt',
+  model: 'deepseek/deepseek-v4.1-flash-1214',
   /** Endpoint of the text API; backends[] below can override it. */
   baseURL: 'https://routerai.ru/api/v1',
   apiKey: null,
@@ -138,34 +138,34 @@ export const defaults = {
       //
       // The styles are the work of the best model of the family: the Sol writes them, the
       // Terra polishes them afterwards.
-      styler: 'family:gpt',
+      //styler: 'family:gpt',
       // The role that writes everything: the markup, the styles, the scripts and the
       // motion. It is the one role of the writing, and it is the head of the family.
-      builder: 'family:gpt',
+      //builder: 'family:gpt',
       // The architecture decides the files, the modules and the order of the whole project.
       // The structure is the most expensive thing to change later, so the architect answers
       // with the head of the family too — the Sol, and not the model of the run.
-      architect: 'family:gpt',
+      //architect: 'family:gpt',
       // The vector graphics are drawn as text: the geometry of an isometric drawing and the
       // letters of a wordmark are the work of the best model of the family. A cheaper model
       // draws a floppy disk well and a wordmark with letters that do not spell anything.
-      artist: 'family:gpt',
+      //artist: 'family:gpt',
       // The motion is the work of the head of the family too: a wrong easing or a wrong
       // property costs more than the seconds of the thinking that prevented it.
-      animator: 'family:gpt',
+      //animator: 'family:gpt',
       // The markup is the structure of the page: the semantics, the landmarks and the
       // accessibility. It is the work of the head of the family too — разметка, которую
       // переделать дорого.
-      markup: 'family:gpt',
+      //markup: 'family:gpt',
       // The scripts are the behaviour of the page: the state, the navigation, the data.
-      coder: 'family:gpt',
+      //coder: 'family:gpt',
       // The adviser of a step: the senior of the family, asked before the work. It only
       // reads and advises — the files are written by the role of the step — but the
       // advice is worth the head of the family: it is the thinking that saves the work.
-      advisor: 'family:gpt',
+      //advisor: 'family:gpt',
       // The inspector looks and answers: it is the cheap half of the work. Смотреть, что
       // уже есть, — дело младшей модели; рисовать — старшей.
-      inspector: 'family:gpt',
+      //inspector: 'family:gpt',
     },
     /**
      * The ladders of the ranks of the models of the house in their families.
