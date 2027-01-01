@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, writeFile, mkdir } from 'node:fs/promises';
+import { mkdtemp, writeFile, mkdir, rm } from 'node:fs/promises';
 
 import {
     ENUMS,
@@ -314,6 +314,37 @@ test('a config file with a broken JSON is rejected in Russian', async () => {
     const file = path.join(home, 'config.json');
     await writeFile(file, '{ nope', 'utf8');
     await assert.rejects(() => readConfigFile(file), /некорректный JSON/);
+});
+
+test('a config file is read as lossless JSON5 and written back without losing numbers', async () => {
+    const home = await tempHome();
+    try {
+        await writeFile(homeConfigFile(home), `{
+            // comments, unquoted keys and trailing commas are JSON5
+            model: 'vendor/from-json5',
+            stack: { frontendFramework: 'vue', },
+        }`, 'utf8');
+        const loaded = await loadConfig({ env: { ...HOME_ENV, AI_WEBDEV_HOME: home }, cwd: home, ensureHome: false });
+        assert.equal(loaded.model, 'vendor/from-json5');
+        assert.equal(loaded.stack.frontendFramework, 'vue');
+
+        const file = path.join(home, 'numbers.json');
+        await writeFile(file, `{
+            limits: {
+                big: 9007199254740993,
+                precise: 0.1234567890123456789,
+            },
+        }`, 'utf8');
+        const parsed = await readConfigFile(file);
+        assert.equal(parsed.limits.big, 9007199254740993n);
+        assert.equal(parsed.limits.precise.toString(), '0.1234567890123456789');
+        await writeConfigFile(file, parsed);
+        const back = await readConfigFile(file);
+        assert.equal(back.limits.big, 9007199254740993n);
+        assert.equal(back.limits.precise.toString(), '0.1234567890123456789');
+    } finally {
+        await rm(home, { recursive: true, force: true });
+    }
 });
 
 test('the placeholders of the config are expanded', async () => {

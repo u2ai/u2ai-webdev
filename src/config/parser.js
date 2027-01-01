@@ -1,16 +1,19 @@
 /**
  * Config file parsing, placeholder expansion and writing.
  *
- * Files are strict JSON (BOM tolerated) whose top-level keys must exist in
- * the defaults. Strings may embed {{env:NAME}} and {{file:path}}
- * placeholders, expanded after the merge so that a value can come from any
- * source.
+ * Files are JSON5 (BOM tolerated) read through the house lossless parser: comments,
+ * unquoted keys, single quotes, trailing commas and loose numbers are accepted, and
+ * BigInt / LosslessNumber values keep their exact spelling. Top-level keys must exist
+ * in the defaults. Strings may embed {{env:NAME}} and {{file:path}} placeholders,
+ * expanded after the merge so that a value can come from any source. Files are written
+ * as strict pretty JSON, still preserving lossless numbers.
  */
 
 import path from 'node:path';
 import { readFile, mkdir } from 'node:fs/promises';
 import { defaults } from './defaults.js';
 import { isRecord, deepMerge } from '@u2ai/shared/config-merge';
+import { parseJson5, stringifyJson } from '@u2ai/shared/formats';
 import { KiB } from './constants.js';
 import { writeFileAtomic } from '@u2ai/shared/house';
 
@@ -37,7 +40,7 @@ export async function readConfigFile(file, { optional = false, maxBytes = 256 * 
   if (Buffer.byteLength(raw) > maxBytes) throw new Error(`Конфигурация ${file} больше ${Math.floor(maxBytes / KiB)} KiB.`);
   let parsed;
   try {
-    parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    parsed = parseJson5(raw.replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new Error(`Конфигурация ${file}: некорректный JSON (${error.message}).`);
   }
@@ -58,7 +61,7 @@ export async function writeConfigFile(file, data) {
   await mkdir(path.dirname(file), { recursive: true });
   // The config is written whole: a crash in the middle leaves the old config and not a
   // half-written one that the next run cannot read.
-  await writeFileAtomic(file, `${JSON.stringify(data, null, 2)}\n`);
+  await writeFileAtomic(file, `${stringifyJson(data, { space: 2 })}\n`);
 }
 
 /**
