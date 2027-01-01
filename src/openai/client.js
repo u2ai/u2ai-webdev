@@ -13,13 +13,13 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import JSON5 from 'json5';
-import { ApiError } from '@u2ai/shared/openai-errors';
+import { ApiError, isModelRefusal } from '@u2ai/shared/openai-errors';
 import { createHttp, readBody } from '@u2ai/shared/openai-http';
 import { parseSSE } from '@u2ai/shared/openai-sse';
 import { buildResponsesBody, createStreamReducer } from '@u2ai/shared/openai-responses';
 import { createApiLogger, redactBody } from '@u2ai/shared/openai-log';
 import { getModelProfile, snapEffort } from '@u2ai/shared/model';
-import { resolveModelRef } from '@u2ai/shared/model-refs';
+import { modelNameVariants, resolveModelRef } from '@u2ai/shared/model-refs';
 import {
     CHAT_PATH, chatGaps, createChatStreamReducer, normalizeChatResult,
     responsesRouteUnsupported, stripRejectedFields, stripRejectedResponsesFields, toChatBody,
@@ -217,6 +217,8 @@ export async function createClient({ config, env = process.env, signal = null, o
         ? config.limits.requestRetries
         : (Number.isSafeInteger(config?.retries) ? config.retries : defaults.retries);
     const announce = (event) => { try { onEvent?.(event); } catch { /* an observer never breaks a request */ } };
+    // The style of the model name a host takes (`openai/gpt-6.1-terra` vs `gpt-6.1-terra`).
+    const modelStyles = new Map();
 
     // The log of the calls: one JSON record per request, with the whole chain of hosts.
     // The records live in the house of the project: `.ai/logs/api/`.
@@ -430,6 +432,7 @@ export async function createClient({ config, env = process.env, signal = null, o
             attempts: [],
         };
         let lastError = null;
+        const requestedModel = textOf(model).trim() || (isRecord(body) ? textOf(body.model).trim() : '');
         try {
             for (const backend of chain) {
                 if (supports && backend.supports?.[supports] === false) {
@@ -437,38 +440,55 @@ export async function createClient({ config, env = process.env, signal = null, o
                     record.attempts.push({ backend: backend.baseURL, skipped: true, reason: `no ${supports} route` });
                     continue;
                 }
-                const attemptStarted = Date.now();
-                try {
-                    const answer = await callBackend(backend, path, {
-                        method, body, rawBody, contentType, signal: callSignal, stream, onEvent: onStreamEvent, model,
-                        idleTimeoutMs, headers: extraHeaders,
-                    });
-                    record.attempts.push({ backend: backend.baseURL, ok: true, durationMs: Date.now() - attemptStarted });
-                    record.response = redactBody(answer);
-                    record.durationMs = Date.now() - waitStarted;
-                    await writeRecord(record);
-                    return answer;
-                } catch (error) {
-                    lastError = error;
-                    const status = error?.status;
-                    announce({ type: 'request.error', backend: backend.baseURL, status: status ?? null, error: error.message });
-                    record.attempts.push({
-                        backend: backend.baseURL,
-                        ok: false,
-                        status: status ?? null,
-                        error: error.message,
-                        durationMs: Date.now() - attemptStarted,
-                    });
-                    if (error?.name === 'AbortError' || error?.code === 'ABORTED') throw error;
-                    // A host without the route is not a host to retry: the caller picks another transport.
-                    if (supports === 'responses' && responsesRouteUnsupported(error)) break;
-                    // Отказ запроса (400, 403) на одном хосте — отказ на всех: следующий хост
-                    // откажет так же, и прогон молчал бы, перебирая хосты по кругу.
-                    if (REFUSED_STATUS.has(status)) {
-                        announce({ type: 'request.refused', backend: backend.baseURL, status, error: error.message });
-                        break;
+                // The names of the model a host may know it by: the prefixed id of the house,
+                // or the bare name of a gateway like EpicAI. A refusal of the model on one
+                // name is retried under the other before the host is left behind.
+                const variants = modelNameVariants(requestedModel, config);
+                const names = variants.length ? variants : [requestedModel];
+                const styleKey = `${backend.baseURL}\n${requestedModel}`;
+                const known = modelStyles.get(styleKey);
+                if (known && names.includes(known)) {
+                    names.splice(names.indexOf(known), 1);
+                    names.unshift(known);
+                }
+                for (const variant of names) {
+                    const backendBody = requestedModel && variant && variant !== requestedModel && isRecord(body)
+                        && typeof body.model === 'string'
+                        ? { ...body, model: variant }
+                        : body;
+                    const attemptStarted = Date.now();
+                    try {
+                        const answer = await callBackend(backend, path, {
+                            method, body: backendBody, rawBody, contentType, signal: callSignal, stream,
+                            onEvent: onStreamEvent, model: variant || model,
+                            idleTimeoutMs, headers: extraHeaders,
+                        });
+                        if (requestedModel && variant) modelStyles.set(styleKey, variant);
+                        record.attempts.push({
+                            backend: backend.baseURL, model: variant || null, ok: true,
+                            durationMs: Date.now() - attemptStarted,
+                        });
+                        record.response = redactBody(answer);
+                        record.durationMs = Date.now() - waitStarted;
+                        await writeRecord(record);
+                        return answer;
+                    } catch (error) {
+                        lastError = error;
+                        const status = error?.status;
+                        announce({ type: 'request.error', backend: backend.baseURL, status: status ?? null, error: error.message });
+                        record.attempts.push({
+                            backend: backend.baseURL,
+                            model: variant || null,
+                            ok: false,
+                            status: status ?? null,
+                            error: error.message,
+                            durationMs: Date.now() - attemptStarted,
+                        });
+                        if (error?.name === 'AbortError' || error?.code === 'ABORTED') throw error;
+                        // Only a refusal of the model itself asks for another name on this
+                        // host; any other refusal moves on to the next host.
+                        if (!isModelRefusal(error)) break;
                     }
-                    // Otherwise the next backend gets the request.
                 }
             }
         } finally {
