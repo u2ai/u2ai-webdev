@@ -175,6 +175,8 @@ test('the answer of the model is read, and the prose is not data', () => {
 
 test('the hint of the format tells the model how to write it', () => {
     assert.match(formatHint('toon'), /\[3\]\{id,title\}/);
+    assert.match(formatHint('toon'), /root array/);
+    assert.match(formatHint('toon'), /items\[3\]\{id,title\}/);
     assert.match(formatHint('json5'), /single-quoted/);
     assert.match(formatHint('json'), /JSON/);
 });

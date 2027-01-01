@@ -1418,11 +1418,12 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                     // Модель и усилие могут быть функциями: ход сменил модель — починка
                     // идёт той, что пишет программу сейчас.
                     repair: repairClient?.responses?.create
-                        ? async ({ code, reason, output, error, attempt }) => await repairProgram({
+                        ? async ({ code, language, reason, output, error, attempt }) => await repairProgram({
                             client: repairClient,
                             model: typeof repairModel === 'function' ? repairModel() : repairModel,
                             effort: typeof repairEffort === 'function' ? repairEffort() : repairEffort,
                             code,
+                            language,
                             reason,
                             output,
                             error,
