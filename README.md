@@ -698,9 +698,10 @@ against its schema, the `plan-update` block in a report, the list of the names o
 All of it parses the way a model writes it. The files of the package itself — the plan, the
 manifest, the journal — are read as strict JSON: they are ours, and a broken file of ours is a
 defect to be found, not a spelling to be forgiven. The configuration — `config.json`, `--config`,
-`mcp.json` and the backend lists of the environment — is read as JSON5 through `lossless-json5`,
-so comments, unquoted keys, trailing commas and lossless numbers work there too; it is still
-written as strict pretty JSON with the lossless numbers preserved.
+`mcp.json` and the backend lists of the environment — is read as JSON5/JSON6 through
+`lossless-json5` and `lossless-json6`, so comments, unquoted keys, trailing commas, JSON6
+numbers and lossless values work there too; it is still written as strict pretty JSON with
+the lossless numbers preserved.
 
 The difference is not cosmetic. A call that was parsed is a call that runs; a call that was
 thrown away is a turn that is gone.
