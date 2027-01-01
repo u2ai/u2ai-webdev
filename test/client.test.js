@@ -60,22 +60,24 @@ test('a host that says nothing is not asked again: the next host answers', async
     }
 });
 
-test('a refused request is not asked again: the answer comes at once', async () => {
+test('a host without balance is not asked again: the next aggregator answers', async () => {
     let refusedRequests = 0;
     const sockets = [];
     const refused = http.createServer((req, res) => {
         refusedRequests += 1;
         req.on('data', () => {});
         req.on('end', () => {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: { message: 'the key has no access' } }));
+            res.writeHead(402, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: { message: 'Insufficient balance to run this request.' } }));
         });
     });
     refused.on('connection', (socket) => sockets.push(socket));
     await new Promise((resolve) => refused.listen(0, '127.0.0.1', resolve));
     const refusedUrl = `http://127.0.0.1:${refused.address().port}/v1/`;
 
+    let answeredRequests = 0;
     const answered = http.createServer((req, res) => {
+        answeredRequests += 1;
         req.on('data', () => {});
         req.on('end', () => {
             res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -92,15 +94,16 @@ test('a refused request is not asked again: the answer comes at once', async () 
         { baseURL: answeredUrl, apiKey: 'test-key' },
     ];
 
-    const client = await createClient({ config, env: {} });
+    const events = [];
+    const client = await createClient({ config, env: {}, onEvent: (event) => events.push(event) });
     try {
-        // Отказ запроса повтором не лечится: тот же запрос останется отказом. Проверка идёт
-        // один раз, и ответ приходит сразу — а не через минуты молчания.
-        await assert.rejects(
-            () => client.responses.create({ model: 'test-model', instructions: 'x', input: 'y' }),
-            /access/,
-        );
-        assert.equal(refusedRequests, 1, 'the refused host was asked again');
+        const first = await client.responses.create({ model: 'test-model', instructions: 'x', input: 'y' });
+        assert.equal(first.id, 'resp_1');
+        const second = await client.responses.create({ model: 'test-model', instructions: 'x', input: 'y' });
+        assert.equal(second.id, 'resp_1');
+        assert.equal(refusedRequests, 1, 'the host without balance was asked once, not again');
+        assert.equal(answeredRequests, 2, 'the next aggregator took both requests');
+        assert.equal(events.filter((event) => event.type === 'host.broke').length, 1);
     } finally {
         client.close?.();
         for (const socket of sockets) socket.destroy();

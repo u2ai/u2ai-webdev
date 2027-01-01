@@ -405,12 +405,20 @@ export function createSubagentSpawner({
         // The API of the house: the sub-agent talks to the same API with the same key.
         // The caller may name another model, another effort or another key: a named one
         // wins over the inherited role, and the inherited role wins over the run.
-        const backends = resolveBackends(config, { kind: 'text', model: askedModel || model, env });
-        const backend = backends[0] ?? null;
+        const resolvedBackends = resolveBackends(config, { kind: 'text', model: askedModel || model, env });
         const modelOf = askedModel || spec.model || model || '';
         const effortOf = askedEffort || spec.effort || effort || null;
-        const keyOf = askedKey || apiKey || backend?.apiKey || '';
-        const addressOf = baseURL || backend?.baseURL || '';
+        const primaryBase = textOf(baseURL).trim() || resolvedBackends[0]?.baseURL || '';
+        const keyOf = textOf(askedKey).trim() || textOf(apiKey).trim()
+            || resolvedBackends.find((item) => item.baseURL === primaryBase)?.apiKey
+            || resolvedBackends[0]?.apiKey || '';
+        const addressOf = primaryBase;
+        const backendChain = [];
+        if (primaryBase) backendChain.push({ baseURL: primaryBase, apiKey: keyOf });
+        for (const item of resolvedBackends) {
+            if (!item?.baseURL || backendChain.some((entry) => entry.baseURL === item.baseURL)) continue;
+            backendChain.push({ baseURL: item.baseURL, apiKey: item.apiKey || '' });
+        }
         // The tools of the sub-agent: the tools of the role it inherits, and among them
         // only the ones this process can really run. A tool that the executor of the
         // process does not know is a tool the sub-agent would call into the void. The
@@ -453,6 +461,7 @@ export function createSubagentSpawner({
                     model: modelOf,
                     baseURL: addressOf,
                     apiKey: keyOf,
+                    backends: backendChain,
                     effort: effortOf,
                 },
                 context: {

@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import JSON5 from 'json5';
-import { ApiError, isModelRefusal } from '@u2ai/shared/openai-errors';
+import { ApiError, isModelRefusal, outOfCredit } from '@u2ai/shared/openai-errors';
 import { createHttp, readBody } from '@u2ai/shared/openai-http';
 import { parseSSE } from '@u2ai/shared/openai-sse';
 import { buildResponsesBody, createStreamReducer } from '@u2ai/shared/openai-responses';
@@ -219,6 +219,8 @@ export async function createClient({ config, env = process.env, signal = null, o
     const announce = (event) => { try { onEvent?.(event); } catch { /* an observer never breaks a request */ } };
     // The style of the model name a host takes (`openai/gpt-6.1-terra` vs `gpt-6.1-terra`).
     const modelStyles = new Map();
+    // The hosts that refused for the lack of money: they are not asked again in this run.
+    const brokeHosts = new Set();
 
     // The log of the calls: one JSON record per request, with the whole chain of hosts.
     // The records live in the house of the project: `.ai/logs/api/`.
@@ -435,6 +437,12 @@ export async function createClient({ config, env = process.env, signal = null, o
         const requestedModel = textOf(model).trim() || (isRecord(body) ? textOf(body.model).trim() : '');
         try {
             for (const backend of chain) {
+                // A host that ran out of money is not asked again: the next host takes the request.
+                if (brokeHosts.has(backend.baseURL)) {
+                    announce({ type: 'request.skip', backend: backend.baseURL, reason: 'no balance' });
+                    record.attempts.push({ backend: backend.baseURL, skipped: true, reason: 'no balance' });
+                    continue;
+                }
                 if (supports && backend.supports?.[supports] === false) {
                     announce({ type: 'request.skip', backend: backend.baseURL, reason: `no ${supports} route` });
                     record.attempts.push({ backend: backend.baseURL, skipped: true, reason: `no ${supports} route` });
@@ -485,6 +493,11 @@ export async function createClient({ config, env = process.env, signal = null, o
                             durationMs: Date.now() - attemptStarted,
                         });
                         if (error?.name === 'AbortError' || error?.code === 'ABORTED') throw error;
+                        // A host without money is remembered: the next host takes the request.
+                        if (outOfCredit(error)) {
+                            brokeHosts.add(backend.baseURL);
+                            announce({ type: 'host.broke', backend: backend.baseURL, error: error.message });
+                        }
                         // Only a refusal of the model itself asks for another name on this
                         // host; any other refusal moves on to the next host.
                         if (!isModelRefusal(error)) break;
@@ -665,11 +678,13 @@ export async function createClient({ config, env = process.env, signal = null, o
          * @returns {Array<{ label: string, baseURL: string, call: Function }>}
          */
         channels(kind = 'text', model = null) {
-            return resolveBackends(config, { kind, model, env }).map((backend) => ({
-                label: backend.baseURL,
-                baseURL: backend.baseURL,
-                call: (path, options = {}) => callBackend(backend, path, options),
-            }));
+            return resolveBackends(config, { kind, model, env })
+                .filter((backend) => !brokeHosts.has(backend.baseURL))
+                .map((backend) => ({
+                    label: backend.baseURL,
+                    baseURL: backend.baseURL,
+                    call: (path, options = {}) => callBackend(backend, path, options),
+                }));
         },
 
         /**
