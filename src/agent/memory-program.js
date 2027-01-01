@@ -18,7 +18,7 @@
  */
 
 import { runProgram } from './programs.js';
-import JSON5 from 'json5';
+import { parseJson5 } from '@u2ai/shared/formats';
 
 /** Имя программы памяти по умолчанию. */
 export const MEMORY_PROGRAM = 'ai-memory';
@@ -76,7 +76,7 @@ export function memoryArgs(value) {
     if (!text) return {};
     try {
         // JSON5: аргументы вызова пишет модель, и «почти JSON» разбирается так же.
-        const parsed = JSON5.parse(text);
+        const parsed = parseJson5(text);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
     } catch { /* не JSON: слова запроса */ }
     return { query: text };

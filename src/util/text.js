@@ -11,7 +11,6 @@
  * @changed 2026-11-24 extractJson reads JSON5: the text of a model is often almost-JSON.
  */
 
-import JSON5 from 'json5';
 import { parseData } from '@u2ai/shared/formats';
 
 /**

@@ -12,7 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import JSON5 from 'json5';
+import { parseJson5 } from '@u2ai/shared/formats';
 import { ApiError, isModelRefusal, outOfCredit } from '@u2ai/shared/openai-errors';
 import { createHttp, readBody } from '@u2ai/shared/openai-http';
 import { parseSSE } from '@u2ai/shared/openai-sse';
@@ -240,7 +240,7 @@ export async function createClient({ config, env = process.env, signal = null, o
         const raw = await readBody(res.body, defaults.maxErrorBytes, { truncate: true }).catch(() => Buffer.alloc(0));
         const text = raw.toString('utf8').trim();
         let parsed = null;
-        try { parsed = JSON5.parse(text); } catch { parsed = null; }
+        try { parsed = parseJson5(text); } catch { parsed = null; }
         const err = isRecord(parsed) ? (parsed.error ?? parsed) : null;
         const details = isRecord(err) ? err : {};
         const fromBody = typeof err === 'string' ? err : textOf(details.message);
@@ -347,7 +347,7 @@ export async function createClient({ config, env = process.env, signal = null, o
         const raw = await readBody(body, defaults.maxResponseBytes);
         const text = raw.toString('utf8');
         if (!text.trim()) return {};
-        try { return JSON5.parse(text); } catch { return { raw: text }; }
+        try { return parseJson5(text); } catch { return { raw: text }; }
     }
 
     /**

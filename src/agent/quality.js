@@ -19,7 +19,7 @@
 
 import { parseResponse } from '@u2ai/shared/openai-responses';
 import { maxOutputFor } from '@u2ai/shared/model';
-import JSON5 from 'json5';
+import { parseJson5 } from '@u2ai/shared/formats';
 
 /** The verdicts of a review. */
 export const VERDICTS = Object.freeze(['pass', 'partial', 'fail']);
@@ -178,7 +178,7 @@ function callArguments(toolCalls, schemaName) {
     if (typeof args !== 'string') return null;
     try {
         // JSON5: аргументы вызова пишет модель, и «почти JSON» разбирается так же.
-        const parsed = JSON5.parse(args);
+        const parsed = parseJson5(args);
         return parsed && typeof parsed === 'object' ? parsed : null;
     } catch {
         return null;
