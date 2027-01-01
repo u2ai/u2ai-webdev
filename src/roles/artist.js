@@ -114,9 +114,15 @@ export const ARTIST_TOOL_RULES = `- The bytes of a picture are not text: never w
 - A picture that is a **shape, a sign, a letter or a line** is a vector: vectorize it with
   \`call_ai_image\` and \`["vectorize", "<source>", "--out", "<file.svg>"]\`, and put the
   \`.svg\` where the markup links it.
-- An element cut from the reference picture is made from THAT reference: crop the box,
+- An element cut from the reference picture is made from THAT reference: crop the box, then
   remove the background with \`["background", "<crop>", "--subject", "<object>", "--trim",
-  "--out", "<file.png>"]\` (or \`trim\` afterwards), vectorize a shape, and check the
+  "--out", "<file.png>"]\` (or \`trim\` afterwards) for a clean isolated subject; when the crop
+  holds overlapping objects or lettering (a piece over text, a board fragment in a corner),
+  use \`["edit", "<crop>", "<exactly what to remove and where>", "--background", "transparent",
+  "--image-model", "google/gemini-nano-banana-3", "--out", "<file.png>"]\` (or
+  \`bytedance-seed/seedream-5-5\`) — the local \`alpha\` contour/flat/key modes work only on a
+  flat background and leave plates or halos on a photograph. Do not repeat the same image
+  command after it failed; change the prompt or model once. Vectorize a shape and check the
   transparent margins. Never use \`asset_search\`/\`asset_use\` to stand in for an element of
   the reference: the shared library holds assets of other projects and is only for generic
   reusable icons/illustrations whose source and look were checked.`;
@@ -190,10 +196,14 @@ ${INPUTS_IN_CONTEXT}
   - A raster picture of the project that has to become a vector one:
     \`["vectorize", "<source>", "--out", "<file.svg>"]\`.
   - A picture cut out of the reference: the command that removes the background
-    (\`["background", "<source>", "--subject", "<object>", "--trim", "--out", "<file.png>"]\`),
-    with \`--subject\` naming the object to keep, so the fragments of the neighbours go away with
-    it; add \`--trim\` (or run \`trim\` afterwards) so transparent margins do not stay, and check
-    the result. Never copy an old asset of the shared library instead of cutting the reference.
+    (\`["background", "<source>", "--subject", "<object>", "--trim", "--out", "<file.png>"]\`)
+    for a clean isolated subject, with \`--subject\` naming the object to keep; when the crop
+    holds overlapping objects or lettering, use \`["edit", "<crop>", "<exactly what to remove
+    and where>", "--background", "transparent", "--image-model", "google/gemini-nano-banana-3",
+    "--out", "<file.png>"]\` (or \`bytedance-seed/seedream-5-5\`) and do not loop on the local
+    \`alpha\` contour/flat/key modes. Add \`--trim\` (or run \`trim\` afterwards) so transparent
+    margins do not stay, check the result, and never repeat the same image command after it
+    failed. Never copy an old asset of the shared library instead of cutting the reference.
   - The bridge picks the model itself. Name a model only when the task or the project config
     names one.
 - ImageMagick is yours too: the tool \`magick\` runs it with any arguments of ImageMagick —

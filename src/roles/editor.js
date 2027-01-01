@@ -107,7 +107,13 @@ export const IMAGE_RULES = `### The rules of the picture
   full: call \`call_ai_image\` with any command and any flag of it, and ask it for its own table
   of the commands and the flags — \`call_ai_image\` with the args \`["--help"]\` — before you use
   an unfamiliar flag. For background removal, explicitly pass
-  \`--background transparent\` and save to an alpha-capable format such as PNG. When a provided
+  \`--background transparent\` and save to an alpha-capable format such as PNG. For a crop with
+  overlapping objects or lettering, use \`["edit", "<crop.png>", "<what to remove and where>",
+  "--background", "transparent", "--image-model", "google/gemini-nano-banana-3", "--out",
+  "<file.png>"]\` (or \`bytedance-seed/seedream-5-5\`) instead of the local \`alpha\`
+  contour/flat/key modes — those work only on a flat background and leave plates or halos on a
+  photograph. Do not repeat the same image command after it failed; change the prompt or the
+  model once and move on. When a provided
   image is meant to guide the edit, pass it with the edit's repeatable \`--reference <file>\`
   flag; translate relevant \`DESIGN.md\` guidance into the edit prompt rather than treating it
   as permission to alter the source. Name the model only when the task or project config
