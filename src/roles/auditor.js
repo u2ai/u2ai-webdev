@@ -25,7 +25,7 @@ export const schema = 'review';
 export const tools = [
     'list_files', 'read_file', 'search_files', 'run_command', 'fetch_url', 'ai_cli', 'ai_cli_help',
     'call_ai_memory',
-    'read_skill', 'web_guidance',
+    'read_skill', 'web_guidance', 'review_media',
 ];
 
 /** How many turns the role may spend. */

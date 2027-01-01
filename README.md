@@ -1115,6 +1115,20 @@ question against the same project gets the same answer, and a continued run does
 it twice. The dialogue of `ask_senior` is not cached — it is a live question about a live
 moment, and the same question asked twice in the same step would get the same answer twice.
 
+### The exceptional vision review
+
+`openai/gpt-6.3-astra` is the rank above the Sol of the GPT family, and the house keeps it
+for exceptional work: the tool `review_media` sends the frames of a video, an animation or a
+picture to it and returns a report for the other agents — a summary, the problems (where,
+what, why, the fix) and the tasks that remain. The frames are decoded in memory by WebCodecs
+(`@napi-rs/webcodecs`: MP4/WebM/MKV video, GIF, WebP, APNG, animated JPEG XL; a still picture
+is one frame) and travel to the model as PNG image parts, with no temporary file. The model
+is never picked by the cheapest-member choice, the fallback or an automatic escalation: the
+tool asks for it by name, and a caller may name it explicitly. The latest Gemini models also
+take video and can be named with `model`; when Astra does not answer, the review falls back
+to `google/gemini-4-hydrogen` and `google/gemini-helium` (their video understanding is the
+second of the house, not the head).
+
 ### The writing of several files
 
 A step often owns more than one file, and a role writes them in one turn: several `write_file`
@@ -2618,7 +2632,7 @@ await library.call(ctx + '.fillRect', [0, 0, 800, 600]);
 const png = await library.call(surface + '.toDataURL', ['image/png']);
 ```
 
-The whole API of every library is reachable. The house knows seven of them, and a package
+The whole API of every library is reachable. The house knows eight of them, and a package
 loads only the ones it really has:
 
 | Library | What it is for |
@@ -2630,6 +2644,7 @@ loads only the ones it really has:
 | `pixels` | The pictures: `compare`, `resize`, `metadata`, `decode`, `encode`. |
 | `colors` | The colours: `convert`, `parse`, `format` — every space of the colour. |
 | `formats` | The formats of the house: `parse`, `encode`, `detect`, `best`, `shape`. |
+| `media` | WebCodecs (`@napi-rs/webcodecs`, with sharp/JXL fallbacks): `decode`, `info`, `frames`, `encode` — pictures, animations (GIF, WebP, APNG, JPEG XL) and video, every frame with `png` and a ready `dataUrl` to see. |
 
 ### The libraries of plain data
 
@@ -2639,16 +2654,19 @@ The **native** ones — `canvas`, `magick`, `openvector` — hold objects that l
 surface, a document, a session. Such an object never crosses the border; the program holds an
 opaque id for it, and that id is the beginning of the path of the next call.
 
-The **plain-data** ones — `math`, `pixels`, `colors`, `formats` — hold nothing at all. A matrix
-goes in as an array of arrays and comes back as an array of arrays; a colour is an object of
-numbers; a picture travels in base64. There is no id in them, there is nothing to unwrap, and
-the program cannot call a member of a module by accident.
+The **plain-data** ones — `math`, `pixels`, `colors`, `formats`, `media` — hold nothing at all.
+A matrix goes in as an array of arrays and comes back as an array of arrays; a colour is an
+object of numbers; a picture travels in base64. There is no id in them, there is nothing to
+unwrap, and the program cannot call a member of a module by accident.
 
 ```js
 const mean = await library.call('math.mean', [[1, 2, 3]]);              // 2
 const det = await library.call('math.determinant', [[[1, 2], [3, 4]]]); // -2
 const parsed = await library.call('formats.parse', ['{"a":1}']);        // { a: 1 }
 const hex = await library.call('colors.format', [{ text: '#ff0000' }]); // '#ff0000'
+// The frames of an animation or a video (GIF, WebP, APNG, JPEG XL, MP4/WebM/MKV) the model can see:
+const frames = await library.call('media.frames', [{ media: base64, count: 12 }]);
+return frames.images.map((frame) => frame.dataUrl); // data:image/png;base64,…
 ```
 
 The statistics are the house's own: no dependency, no installation, no version to keep in step.

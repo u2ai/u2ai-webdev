@@ -69,6 +69,7 @@ import {
     runFamilyCli,
 } from './cli-family.js';
 import { runMagick } from './image-magick.js';
+import { ASTRA_MODEL, mediaReviewText, reviewMedia } from '@u2ai/shared/media-review';
 
 export { toolSpecs, enabledToolNames } from './tool-specs.js';
 export { WINDOWS_EXTENSIONS, quoteWindowsArg, findProgram, killTree } from './programs.js';
@@ -1507,6 +1508,34 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                         + 'or say in the notes of the answer what you could not decide.';
                 }
                 return asked.text;
+            }
+            case 'review_media': {
+                // The exceptional vision review: a video, an animation or a picture goes to
+                // the strongest vision model of the house as frames in memory; the answer is
+                // a report for the other agents.
+                const client = seniorClient ?? null;
+                if (!client || typeof client.responses?.create !== 'function') {
+                    return 'The exceptional vision model is not available in this run.';
+                }
+                const file = String(args.path ?? '').trim();
+                if (!file) return 'The path of the media to review is needed.';
+                const located = await resolveInside(root, file, { allowRoot: false });
+                const bytes = await readFile(located.abs);
+                const wanted = Number.isSafeInteger(Number(args.frames)) && Number(args.frames) > 0
+                    ? Math.min(Number(args.frames), 64)
+                    : null;
+                const reviewed = await reviewMedia({
+                    client,
+                    model: String(args.model ?? '').trim() || ASTRA_MODEL,
+                    media: bytes,
+                    path: located.rel,
+                    question: String(args.question ?? ''),
+                    count: wanted,
+                    maxFrames: wanted,
+                    signal,
+                });
+                if (!reviewed.ok) return `The media review did not answer: ${reviewed.error}.`;
+                return mediaReviewText(reviewed);
             }
             case 'fetch_url': {
                 const answer = await fetchPage({

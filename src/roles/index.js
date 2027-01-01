@@ -351,7 +351,7 @@ const CHURN_LIMIT = 3;
 const DELEGATED_TOOLS = new Set([
     'list_files', 'read_file', 'find_line', 'search_files', 'read_skill', 'web_guidance',
     'fetch_url', 'search_icons', 'batch', 'write_file', 'replace_text', 'patch_file',
-    'copy_path', 'generate_svg', 'copy_code',
+    'copy_path', 'generate_svg', 'copy_code', 'review_media',
 ]);
 const VECTOR_TOOLS = new Set([
     'list_files', 'read_file', 'find_line', 'write_file', 'replace_text', 'patch_file', 'batch',
@@ -390,8 +390,11 @@ const READ_ONLY_TOOLS = new Set([
     // and it writes nothing. It must be available **before** the write gate: a role that
     // is stuck while it looks around is exactly the role that needs to ask.
     'ask_senior',
+    // The exceptional vision review: it only reads the media and brings a report, and
+    // it is available before the write gate like every other read.
+    'review_media',
 ]);
-const REVIEW_TOOLS = new Set(['read_file', 'find_line']);
+const REVIEW_TOOLS = new Set(['read_file', 'find_line', 'review_media']);
 
 /**
  * The tools that write, and the tools that write through a program.

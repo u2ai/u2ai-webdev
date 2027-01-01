@@ -36,7 +36,7 @@ export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'search_files',
     'find_line', 'patch_file', 'batch',
     'read_skill', 'web_guidance',
-    'call_ai_memory',
+    'call_ai_memory', 'review_media',
 ];
 
 /** How many turns the role may spend. */
@@ -135,6 +135,9 @@ ${INPUTS_IN_CONTEXT}
   the durations, the properties, the keyframes, the reduced motion.
 - You have no shell: the build stage compiles the styles after this step and the run looks at
   the page. Write the stylesheet files of the step and let the stage report what is broken.
+- When the step or the project has an animation or a video (GIF, WebP, APNG, animated JPEG XL,
+  MP4/WebM/MKV), call \`review_media\` with its path: the exceptional vision model sees the
+  frames and names the problems of the motion — the timing, the easing, the flashes.
 
 ${UNTRUSTED}`;
 }

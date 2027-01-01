@@ -756,7 +756,7 @@ test('the reviewer gets only read tools and no live-browser tools', () => {
     assert.equal(ROLES.reviewer.maxTurns, 4);
     assert.ok(ROLES.reviewer.tools.includes('find_line'));
     assert.ok(ROLES.reviewer.tools.includes('read_file'));
-    assert.deepEqual(ROLES.reviewer.tools, ['read_file', 'find_line']);
+    assert.deepEqual(ROLES.reviewer.tools, ['read_file', 'find_line', 'review_media']);
     const specs = toolSpecs(defaults.tools, { role: 'reviewer', names: ROLES.reviewer.tools });
     assert.deepEqual(specs.map((spec) => spec.name), ROLES.reviewer.tools);
     const toolset = createToolset({

@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
+import sharp from 'sharp';
 
 import { createCodeModeRunner, codeModeBudgetFor, codeModeInstruction, codeModeToolSpec } from '@u2ai/shared/agent-code-mode';
 import { runCodeModeWorker, CODE_MODE_LIMITS } from '@u2ai/shared/code-mode';
@@ -264,4 +265,33 @@ test('a role may write a program instead of calling the tools one by one', async
         await rm(root, { recursive: true, force: true });
         await rm(home, { recursive: true, force: true });
     }
+});
+
+test('a program of the webdev reads the frames of a WebP animation through the media library', async () => {
+    const solid = async (value) => await sharp(Buffer.alloc(4 * 4 * 4, value), {
+        raw: { width: 4, height: 4, channels: 4 },
+    }).png().toBuffer();
+    const first = await solid(200);
+    const second = await solid(100);
+    const webp = await sharp([first, second], { join: { across: 1, animated: true } })
+        .webp({ delay: [120, 80] })
+        .toBuffer();
+    const runner = createCodeModeRunner({
+        execute: async () => 'ok',
+        specs: [{ name: 'read_file', description: 'reads a file', parameters: {} }],
+    });
+    const answer = await runner({
+        code: `
+            const frames = await library.call('media.frames', [{ media: '${webp.toString('base64')}' }]);
+            return {
+                ok: frames.ok,
+                count: frames.frames,
+                images: frames.images.length,
+                first: String(frames.images[0]?.dataUrl ?? '').slice(0, 22),
+            };
+        `,
+    });
+    assert.match(answer, /"ok": true/);
+    assert.match(answer, /"count": 2/);
+    assert.match(answer, /data:image\/png;base64,/);
 });

@@ -801,6 +801,33 @@ export const TOOL_SPECS = Object.freeze({
         required: ['question'],
         roles: ['builder', 'coder', 'markup', 'styler', 'animator', 'artist', 'editor', 'iconifier'],
     },
+    review_media: {
+        configKey: 'review_media',
+        description: 'Watch a video, an animation or a picture with the exceptional vision model of '
+            + 'the house (`openai/gpt-6.3-astra`). The frames are extracted in memory (WebCodecs for '
+            + 'MP4/WebM/MKV video, GIF, WebP, APNG and animated JPEG XL; a still picture is one '
+            + 'frame) and the model sees the sequence as a whole: the timing, the motion, the '
+            + 'flashes, the jumps of the layout and the details a single screenshot cannot show. '
+            + 'The answer is a report for the other agents: a summary, the problems (where, what, '
+            + 'why, the fix) and the tasks that remain. Use it when the task or the project has a '
+            + 'video or an animation, or when a picture needs a deep review of the design; for a '
+            + 'plain look at a still picture use `read_file`/`view_image`. The latest Gemini '
+            + 'models also take video and can be named with `model`; when Astra does not answer, '
+            + 'the review falls back to them. It only reads.',
+        parameters: {
+            type: 'object',
+            properties: {
+                path: str('The video, animation or picture to review, relative to the working directory.'),
+                question: str('What you want to know about the media (optional).'),
+                frames: int('How many evenly spaced frames to sample from a video or animation (1..64, default 12).'),
+                model: str('The vision model to ask; empty keeps openai/gpt-6.3-astra (the latest Gemini models also take video and may be named here).'),
+            },
+            required: ['path'],
+            additionalProperties: false,
+        },
+        required: ['path'],
+        roles: ['builder', 'artist', 'animator', 'editor', 'reviewer', 'auditor'],
+    },
     magick: {
         configKey: 'image_magick',
         description: 'Run ImageMagick on the pictures of the project: the arguments are the arguments '

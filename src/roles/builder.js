@@ -43,7 +43,7 @@ export const tools = [
     'list_files', 'read_file', 'write_file', 'replace_text', 'delete_file', 'make_dir',
     'copy_path', 'copy_code', 'search_files', 'run_command', 'read_skill', 'web_guidance',
     'call_ai_memory', 'download_font',
-    'screenshot', 'subagent', 'compare_images', 'code_mode', 'ask_senior',
+    'screenshot', 'subagent', 'compare_images', 'code_mode', 'ask_senior', 'review_media',
     ...economyTools(),
     devToolsMarker(),
 ];
@@ -213,6 +213,7 @@ ${devToolsNote({
   call \`ask_senior\` with the question you cannot decide alone — two ways of doing the step that both look defensible, a criterion you cannot meet, a result you already tried and still got wrong. 
   Her answer comes in the next turn, and it is worth more than another attempt of your own. Do not ask her what you could read or find yourself: that round trip is paid for nothing. 
   A step that is stuck and does not ask is a step that goes in circles.
+- **Watch the media, not only a still.** When the step has a video or an animation (MP4/WebM/MKV, GIF, WebP, APNG, animated JPEG XL), call \`review_media\` with its path: the exceptional vision model \`openai/gpt-6.3-astra\` watches the sampled frames and answers with the problems to fix and the tasks that remain. Use it before rewriting the motion or the layout that depends on what moves.
 - Read what exists before you write, and follow the style of the project: its naming, its formatting, its module format, its comments.
 - The pictures prepared from the crops are the assets of the result: use the prepared file as it is. Do not draw a copy of it.
 - When a command has to run for the step to work, name it in \`commands\` with the program and the arguments, not as a shell line.

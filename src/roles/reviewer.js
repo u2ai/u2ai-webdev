@@ -21,7 +21,7 @@ export const schema = 'review';
 
 /** The tools the role may call. */
 export const tools = [
-    'read_file', 'find_line',
+    'read_file', 'find_line', 'review_media',
 ];
 
 /** How many turns the role may spend. */
@@ -69,6 +69,7 @@ ${styles ? `- ${styles}` : ''}
 - The report of the build, the screenshot and the comparison are already in context. 
   The paths of the step files are supplied. Read a relevant file at most once; use \`find_line\` to locate a detail in a large file, then read only that range. 
   Do not inspect files outside this step unless a criterion names them.
+- If the step has a video or an animation (MP4/WebM/MKV, GIF, WebP, APNG, animated JPEG XL), call \`review_media\` with its path: the exceptional vision model \`openai/gpt-6.3-astra\` watches the frames and names the problems and the tasks. A single screenshot cannot show what moves between two frames.
 - Do not rebuild or re-run project commands during review: the build stage has already run.
 - Judge the criteria first, one by one. A criterion that is not met is an issue with a path and a request, not a feeling.
 - Then judge the quality: the semantics of the markup, the accessibility (the keyboard, the focus, the names, the contrast), the responsiveness, the errors of the states.

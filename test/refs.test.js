@@ -32,8 +32,13 @@ test('a reference names a family only with the prefix', () => {
 
 test('the family of the house is a list of models from the cheapest to the most expensive', () => {
     const config = configFor();
-    assert.deepEqual(familyModels(config, 'gpt'), ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol']);
+    assert.deepEqual(familyModels(config, 'gpt'), ['openai/gpt-6.1-terra', 'openai/gpt-6.2-sol', 'openai/gpt-6.3-astra']);
     assert.deepEqual(familyModels(config, 'nothing'), []);
+    // The exceptional Astra is the rank above the Sol, but it is not the fallback of the
+    // ordinary family: the ladder of Terra still ends at the Sol.
+    assert.deepEqual(familyLadder(config, 'openai/gpt-6.1-terra'), ['openai/gpt-6.2-sol']);
+    assert.deepEqual(familyLadder(config, 'openai/gpt-6.2-sol'), []);
+    assert.equal(resolveModelRef('family:gpt', config, { rank: 2 }), 'openai/gpt-6.3-astra');
     // The DeepSeek of the agent is a family of one model: the snapshot of the 14th of December.
     assert.deepEqual(familyModels(config, 'deepseek'), ['deepseek/deepseek-v4.1-flash-1214']);
     assert.equal(resolveModelRef('family:deepseek', config), 'deepseek/deepseek-v4.1-flash-1214');
