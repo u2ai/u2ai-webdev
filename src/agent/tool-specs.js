@@ -482,6 +482,39 @@ export const TOOL_SPECS = Object.freeze({
         required: [],
         roles: [],
     },
+    record_page: {
+        configKey: 'browser',
+        description: 'Record an HTML page of the project (or a live address) as a video in the Ego browser: a '
+            + 'screencast of the page is captured frame by frame and packed into a WebM movie (or GIF) inside '
+            + 'the working directory. Use it when a screenshot cannot show what happens between the frames: '
+            + 'an animation, a transition, a hover, a layout jump. With `review` the recorded movie is sent to '
+            + 'the vision review of the house: `openai/gpt-6.3-astra` by default, or a Gemini model named in '
+            + '`model` (`gemini` picks the latest video Gemini, e.g. `google/gemini-4-hydrogen`); `question` '
+            + 'says what to look for. Without review the tool only records and names the file, which '
+            + '`review_media` can watch later.',
+        parameters: {
+            type: 'object',
+            properties: {
+                path: str('The HTML page to record, relative to the working directory (for example `index.html`). '
+                    + 'Empty = the entry point of the project.'),
+                url: str('The live address of the page (for example the dev server http://localhost:5173/). '
+                    + 'Empty = the dev server of the config or the project page.'),
+                output: str('Where to write the recording, relative to the working directory. '
+                    + 'Empty = .ai/shots/page-<time>.webm. The extension picks the format: .webm or .gif.'),
+                duration_ms: int('How long to record, in milliseconds (100..60000, default 3000).'),
+                width: int('The width of the viewport in pixels. Default 1280.'),
+                height: int('The height of the viewport in pixels. Default 720.'),
+                review: bool('1 to review the recorded movie immediately with the vision model.'),
+                model: str('The vision model for the review: empty = openai/gpt-6.3-astra; `gemini` or a Gemini '
+                    + 'model name such as `google/gemini-4-hydrogen` picks Gemini.'),
+                question: str('What the review should look for in the recording (optional).'),
+            },
+            required: [],
+            additionalProperties: false,
+        },
+        required: [],
+        roles: ['builder', 'markup', 'styler', 'animator', 'artist', 'editor', 'reviewer', 'auditor', 'coder'],
+    },
     compare_images: {
         configKey: 'compare',
         description: 'Compare two pictures of the project: the picture of the page and the reference of the '
@@ -812,15 +845,16 @@ export const TOOL_SPECS = Object.freeze({
             + 'why, the fix) and the tasks that remain. Use it when the task or the project has a '
             + 'video or an animation, or when a picture needs a deep review of the design; for a '
             + 'plain look at a still picture use `read_file`/`view_image`. The latest Gemini '
-            + 'models also take video and can be named with `model`; when Astra does not answer, '
-            + 'the review falls back to them. It only reads.',
+            + 'models also take video and can be named with `model` (`gemini`, or '
+            + '`google/gemini-4-hydrogen`); when Astra does not answer, the review falls back to '
+            + 'them. A page recorded by `record_page` is read here too. It only reads.',
         parameters: {
             type: 'object',
             properties: {
                 path: str('The video, animation or picture to review, relative to the working directory.'),
                 question: str('What you want to know about the media (optional).'),
                 frames: int('How many evenly spaced frames to sample from a video or animation (1..64, default 12).'),
-                model: str('The vision model to ask; empty keeps openai/gpt-6.3-astra (the latest Gemini models also take video and may be named here).'),
+                model: str('The vision model to ask; empty keeps openai/gpt-6.3-astra. `gemini` or a Gemini model name such as google/gemini-4-hydrogen asks the Gemini family.'),
             },
             required: ['path'],
             additionalProperties: false,

@@ -521,6 +521,12 @@ and answers with the file of the picture **and with what the page says about its
 styler and the editor may call it, so a role can look at the page in the middle of the work,
 not only when the stage asks it to.
 
+For motion the roles have the tool `record_page`: the Ego browser records the page over the
+CDP screencast into a WebM movie (or a GIF) under `.ai/shots/`, and with `review` the frames go
+to the vision review of the house — `openai/gpt-6.3-astra` by default, or the Gemini family
+with `model: "gemini"` or a Gemini model name. It is the way to see an animation, a transition
+or a layout jump that a single screenshot cannot show.
+
 The reviewer sees the same pictures and the same words: the screenshots of the stage `sight`
 travel with the review, next to the reference of the design, so the verdict is about the page
 and not only about the code.
@@ -1127,7 +1133,10 @@ is never picked by the cheapest-member choice, the fallback or an automatic esca
 tool asks for it by name, and a caller may name it explicitly. The latest Gemini models also
 take video and can be named with `model`; when Astra does not answer, the review falls back
 to `google/gemini-4-hydrogen` and `google/gemini-helium` (their video understanding is the
-second of the house, not the head).
+second of the house, not the head). A page recorded in the Ego browser by `record_page` is a
+WebM movie the same review watches: `record_page` with `review: true` names Astra by default
+and accepts `model: "gemini"` or a Gemini model name, and `review_media` reads the saved file
+later.
 
 ### The writing of several files
 
@@ -1785,7 +1794,7 @@ The sections of the file:
 | `model`, `baseURL`, `apiKey`, `backends`, `modelsBackends`, `fallback` | The API: the model, the hosts, the pool of the fallbacks. |
 | `reasoning`, `limits`, `models` | The effort, the profile of the stages, the summaries, the budgets of the run and the ceilings of the models. The limits of Code Mode are here too: `codeModeBudgetFactor`, `codeModeMaxOutputTokens` and `codeModeTimeoutMs`. |
 | `tools` | The tools the roles may call. |
-| `browser` | The eye of the run: the engine (`auto`, `ego`, `chrome`), the path of the browser, the timeout, the frame of the picture, and the eye of the styles (`stylingVision`, `stylingVisionRounds`). |
+| `browser` | The eye of the run: the engine (`auto`, `ego`, `chrome`), the path of the browser, the path of `ego-browser` for recording (`egoBrowser`), the timeout, the frame of the picture, and the eye of the styles (`stylingVision`, `stylingVisionRounds`). |
 | `stack` | The stack the generator writes for: the framework (vanilla, react, vue, svelte, next, astro, vite, lure, ssre), the markup, the styles, the script, the icons. |
 | `agent` | The knobs of the run: `fidelity`, `creativity`, `platform`, `kind`, `approve`, `extract`. |
 | `pace` | The dials of the team: `speed`, `quality` and the per-stage dials. |

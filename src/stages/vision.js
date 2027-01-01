@@ -18,7 +18,7 @@
  * @depends node:path, node:fs/promises, agent/browser, inputs/references, stages/workspace,
  *          agent/image-compare
  * @usedBy stages/styling
- * @exports visionEnabled, shootPage, visionPrompt, comparisonNote, comparePictures, designWidth
+ * @exports visionEnabled, shootPage, recordPage, visionPrompt, comparisonNote, comparePictures, designWidth
  * @ai.tags stages, vision, screenshot
  * @ai.hint io
  * @changed 2026-11-16 Зрение стадии стилей: снимок страницы и сравнение с референсом.
@@ -26,7 +26,7 @@
  */
 
 import path from 'node:path';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 
 import {
     findChromium,
@@ -35,6 +35,7 @@ import {
     screenshotPage,
     startStaticServer,
 } from '../agent/browser.js';
+import { recordEgoVideo } from '@u2ai/shared/media-browser-recording';
 import { resolveInside } from '../agent/paths.js';
 import { compareWithReference, pickScale } from '../agent/image-compare.js';
 import { imagePart } from '@u2ai/shared/openai-responses';
@@ -112,7 +113,7 @@ export async function shootPage({
     const live = String(url ?? config?.browser?.url ?? '').trim();
     const server = live ? null : await startStaticServer(root);
     try {
-        const entry = live ? '' : (page ?? await entryPage(root));
+        const entry = live ? '' : (page || await entryPage(root));
         if (!live && !entry) throw new Error('Страница не найдена: в проекте нет index.html.');
         const address = live || `${server.url}/${entry.split('/').map(encodeURIComponent).join('/')}`;
         const shot = await screenshotPage({
@@ -139,6 +140,88 @@ export async function shootPage({
             errors: shot.errors ?? [],
             failed: shot.failed ?? [],
             log: shot.log ?? '',
+        };
+    } finally {
+        await server?.close();
+    }
+}
+
+/**
+ * Record the page of the project in the Ego browser as a video.
+ *
+ * The page is served the way the screenshot serves it: a live address wins, otherwise the
+ * project is served locally. The video lands inside the working directory; the vision
+ * review of the house can then watch its frames.
+ * @param {{ root: string, config?: object, env?: object, page?: string|null, output?: string,
+ *   width?: number|null, height?: number|null, durationMs?: number, url?: string|null,
+ *   record?: Function }} options
+ * @returns {Promise<{ rel: string, abs: string, bytes: number, engine: string, url: string,
+ *   frames: number, duration: number, width: number|null, height: number|null,
+ *   format: string }>}
+ * @exports
+ * @ai.hint io
+ */
+export async function recordPage({
+    root,
+    config = {},
+    env = process.env,
+    page = null,
+    output = '',
+    width = null,
+    height = null,
+    durationMs = 3000,
+    url = null,
+    record = recordEgoVideo,
+} = {}) {
+    if (page && !/\.html?$/i.test(String(page))) {
+        throw new Error(`Запись принимает HTML-страницу, а не ресурс ${page}; SVG проверяется локально.`);
+    }
+    if (page) {
+        const { abs } = await resolveInside(root, page, { allowRoot: false });
+        if (!(await stat(abs).then((info) => info.isFile()).catch(() => false))) {
+            throw new Error(`Страница для записи не найдена: ${page}`);
+        }
+    }
+    const asked = String(output ?? '').trim();
+    const normalized = asked && !path.extname(asked) ? `${asked}.webm` : asked;
+    const target = normalized
+        ? (await resolveInside(root, normalized, { forWrite: true, allowRoot: false })).abs
+        : path.join(root, '.ai', 'shots', `page-${Date.now().toString(36)}.webm`);
+    const viewport = config?.browser?.viewport ?? {};
+    const widthPx = Number.isFinite(Number(width)) && Number(width) > 0
+        ? Math.round(Number(width))
+        : (Number.isFinite(Number(viewport.width)) && Number(viewport.width) > 0 ? Math.round(Number(viewport.width)) : 1280);
+    const heightPx = Number.isFinite(Number(height)) && Number(height) > 0
+        ? Math.round(Number(height))
+        : (Number.isFinite(Number(viewport.height)) && Number(viewport.height) > 0 ? Math.round(Number(viewport.height)) : 720);
+    const live = String(url ?? config?.browser?.url ?? '').trim();
+    const server = live ? null : await startStaticServer(root);
+    try {
+        const entry = live ? '' : (page || await entryPage(root));
+        if (!live && !entry) throw new Error('Страница не найдена: в проекте нет index.html.');
+        const address = live || `${server.url}/${entry.split('/').map(encodeURIComponent).join('/')}`;
+        const recorded = await record({
+            url: address,
+            output: target,
+            durationMs,
+            width: widthPx,
+            height: heightPx,
+            executable: config?.browser?.egoBrowser ?? null,
+            env,
+            cwd: root,
+        });
+        const { rel } = await resolveInside(root, path.relative(root, target), { allowRoot: false });
+        return {
+            rel,
+            abs: target,
+            bytes: recorded.bytes,
+            engine: recorded.engine,
+            url: address,
+            frames: recorded.frames,
+            duration: recorded.duration,
+            width: recorded.width,
+            height: recorded.height,
+            format: recorded.format,
         };
     } finally {
         await server?.close();

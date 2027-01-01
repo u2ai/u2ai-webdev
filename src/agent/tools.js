@@ -54,7 +54,7 @@ import { assetTools } from '@u2ai/shared/assets-tools';
 import { encodeForModel } from '@u2ai/shared/model-format';
 import { findChromium, findEgo, resolveEngine, screenshotPage, startStaticServer } from './browser.js';
 import { ensurePage } from '../stages/dev-server.js';
-import { shootPage } from '../stages/vision.js';
+import { shootPage, recordPage } from '../stages/vision.js';
 import { findMeasurement } from '../inputs/measured.js';
 import { sniffType, isTextBytes } from '@u2ai/shared/data-urls';
 import {
@@ -1592,6 +1592,71 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 lines.push(
                     'Посмотрите на снимок: так видно, что сломалось в вёрстке, чего не видно в коде.',
                 );
+                return lines.join('\n');
+            }
+            case 'record_page': {
+                const page = String(args.path ?? '').trim();
+                const explicitUrl = String(args.url ?? '').trim();
+                if (page) {
+                    const { abs } = await resolveInside(root, page, { allowRoot: false });
+                    if (!(await stat(abs).then((info) => info.isFile()).catch(() => false))) {
+                        throw new Error(`Страница для записи не найдена: ${page}`);
+                    }
+                    if (!/\.html?$/i.test(page)) {
+                        throw new Error(`Запись принимает HTML-страницу, а не ресурс ${page}; SVG проверяется локально.`);
+                    }
+                }
+                const live = page || explicitUrl ? { url: explicitUrl || null, stop: async () => {} } : await ensurePage({
+                    root,
+                    config,
+                    env,
+                    timeoutMs: Number.isSafeInteger(config?.browser?.devTimeoutMs) ? config.browser.devTimeoutMs : 60_000,
+                });
+                let record = null;
+                try {
+                    record = await recordPage({
+                        root,
+                        config,
+                        env,
+                        page,
+                        output: String(args.output ?? ''),
+                        width: Number.isSafeInteger(Number(args.width)) && Number(args.width) > 0 ? Number(args.width) : 1280,
+                        height: Number.isSafeInteger(Number(args.height)) && Number(args.height) > 0 ? Number(args.height) : 720,
+                        durationMs: Number.isSafeInteger(Number(args.duration_ms)) && Number(args.duration_ms) > 0
+                            ? Math.min(60_000, Math.max(100, Number(args.duration_ms)))
+                            : 3000,
+                        url: live.url,
+                    });
+                } finally {
+                    await live.stop?.();
+                }
+                await rememberInMap(record.rel);
+                const lines = [
+                    `Запись страницы готова: ${record.rel}`,
+                    `bytes: ${record.bytes}`,
+                    `frames: ${record.frames}`,
+                    `duration: ${record.duration} ms`,
+                    `size: ${record.width}x${record.height}`,
+                    `движок: ${record.engine}`,
+                ];
+                if (args.review) {
+                    const client = seniorClient ?? null;
+                    if (!client || typeof client.responses?.create !== 'function') {
+                        lines.push('', 'Обзор записи недоступен в этом прогоне: файл сохранён, его можно разобрать через review_media.');
+                    } else {
+                        const bytes = await readFile(path.join(root, record.rel));
+                        const reviewed = await reviewMedia({
+                            client,
+                            model: String(args.model ?? '').trim() || ASTRA_MODEL,
+                            media: bytes,
+                            path: record.rel,
+                            question: String(args.question ?? ''),
+                            signal,
+                        });
+                        if (!reviewed.ok) lines.push('', `Обзор записи не ответил: ${reviewed.error}.`);
+                        else lines.push('', mediaReviewText(reviewed));
+                    }
+                }
                 return lines.join('\n');
             }
             case 'generate_svg': {
