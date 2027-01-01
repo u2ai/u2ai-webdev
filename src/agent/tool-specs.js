@@ -362,12 +362,13 @@ export const TOOL_SPECS = Object.freeze({
     },
     asset_search: {
         configKey: 'asset_search',
-        description: 'Find an asset in the library of the house: the pictures, the vectors, the icons '
-            + 'and the fonts that are already there. The library is shared by every system, and it is '
-            + 'the reason a graphic is not drawn twice: ask the library before you draw, and take the '
-            + 'asset that is there instead of making a new one. The answer is a list of the assets with '
-            + 'their tags, their frame and the path of the file of each — the path is what the page links '
-            + 'to, and the file may be copied into the project.',
+        description: 'Find an asset in the shared library of the house: the pictures, the vectors, the icons '
+            + 'and the fonts that are already there. The library is shared by every project and may hold assets '
+            + 'made for other tasks: use it only for generic reusable icons and illustrations, never as a '
+            + 'substitute for artwork cut from the reference picture of this task (derive that from the '
+            + 'reference with `call_ai_image`/`call_ai_measure` and trim it). The answer names the tags, the '
+            + 'frame, the source and the date of every asset; the path is a file inside the library, not the '
+            + 'project — copy it into the project and look at it before linking it.',
         parameters: {
             type: 'object',
             properties: {
@@ -384,8 +385,10 @@ export const TOOL_SPECS = Object.freeze({
     },
     asset_use: {
         configKey: 'asset_use',
-        description: 'Take an asset out of the library of the house: the bytes of it, as a path, as a data '
-            + 'URL, as base64 or as the bytes themselves. Say how the bytes are needed.',
+        description: 'Take an asset out of the shared library of the house: the bytes of it, as a path, as a data '
+            + 'URL, as base64 or as the bytes themselves. The path is a file inside the library, not the project: '
+            + 'copy it into the project and look at it first; never link a library path from the page, and never '
+            + 'use a library asset for an element that must be cut from the reference picture of this task.',
         parameters: {
             type: 'object',
             properties: {

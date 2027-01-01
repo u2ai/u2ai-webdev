@@ -105,7 +105,8 @@ ${vectors}
   and is shown at 800 is four times heavier than it has to be. Resize with \`magick\` when the
   size is known, and keep the original on disk.
 - The transparent background of a cut-out stays transparent: a white rectangle behind the
-  object is not a cut-out.
+  object is not a cut-out. A cut-out of the reference is made from that reference (crop,
+  background, trim); never substitute an old asset of the shared library for it.
 - The name of the file says what the picture is: \`logo.svg\`, \`hero.webp\`, \`avatar.png\`.
   The name of the prepared crop is the business of the measurer, not of the project.
 - One picture, one drawing, one check. Draw the picture, look at it once with \`magick\` (for example

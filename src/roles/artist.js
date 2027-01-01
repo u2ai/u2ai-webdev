@@ -69,7 +69,9 @@ export const ARTIST_RULES = `#### The rules that hold for every graphic
   both exist, the drawn vector stays the vector and the cut-out is not placed again: a page
   that shows both shows the same thing twice.
 - The transparent background of a cut-out stays transparent: a white rectangle behind the
-  object is not a cut-out.
+  object is not a cut-out. A cut-out of the reference is made from that reference with
+  \`call_ai_image\` (crop, \`background --subject --trim\`, \`trim\`); never substitute an old
+  asset of the shared library for it.
 - The name of the file says what the picture is: \`logo.svg\`, \`hero.webp\`, \`avatar.png\`.
   The name of the prepared crop is the business of the measurer, not of the project.
 - If the program refuses the drawing, it says why — the primitive it did not understand or
@@ -111,7 +113,13 @@ export const ARTIST_TOOL_RULES = `- The bytes of a picture are not text: never w
   for, stop.
 - A picture that is a **shape, a sign, a letter or a line** is a vector: vectorize it with
   \`call_ai_image\` and \`["vectorize", "<source>", "--out", "<file.svg>"]\`, and put the
-  \`.svg\` where the markup links it.`;
+  \`.svg\` where the markup links it.
+- An element cut from the reference picture is made from THAT reference: crop the box,
+  remove the background with \`["background", "<crop>", "--subject", "<object>", "--trim",
+  "--out", "<file.png>"]\` (or \`trim\` afterwards), vectorize a shape, and check the
+  transparent margins. Never use \`asset_search\`/\`asset_use\` to stand in for an element of
+  the reference: the shared library holds assets of other projects and is only for generic
+  reusable icons/illustrations whose source and look were checked.`;
 
 /**
  * The instructions of the artist: the spine of the work, not the craft of a graphic.
@@ -182,8 +190,10 @@ ${INPUTS_IN_CONTEXT}
   - A raster picture of the project that has to become a vector one:
     \`["vectorize", "<source>", "--out", "<file.svg>"]\`.
   - A picture cut out of the reference: the command that removes the background
-    (\`["background", "<source>", "--out", "<file.png>"]\`), with \`--subject\` naming the
-    object to keep, so the fragments of the neighbours go away with it.
+    (\`["background", "<source>", "--subject", "<object>", "--trim", "--out", "<file.png>"]\`),
+    with \`--subject\` naming the object to keep, so the fragments of the neighbours go away with
+    it; add \`--trim\` (or run \`trim\` afterwards) so transparent margins do not stay, and check
+    the result. Never copy an old asset of the shared library instead of cutting the reference.
   - The bridge picks the model itself. Name a model only when the task or the project config
     names one.
 - ImageMagick is yours too: the tool \`magick\` runs it with any arguments of ImageMagick —

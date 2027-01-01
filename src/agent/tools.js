@@ -1701,10 +1701,13 @@ export function createToolset({ root, config, role = null, mcp = [], writeDirs =
                 if (!found.assets?.length) {
                     return `The library of the assets has nothing for "${found.query ?? ''}".`;
                 }
-                return found.assets
-                    .map((asset) => `- ${asset.name} (${asset.kind}, ${asset.width ?? '?'}x${asset.height ?? '?'}): `
-                        + `${asset.tags?.join(', ') || 'no tags'} — ${asset.path}`)
-                    .join('\n');
+                const lines = found.assets.map((asset) => `- ${asset.name} (${asset.kind}, ${asset.width ?? '?'}x${asset.height ?? '?'}): `
+                    + `${asset.tags?.join(', ') || 'no tags'} — ${asset.path}`
+                    + `${asset.source ? ` — source: ${asset.source}` : ''}${asset.createdAt ? ` — added: ${asset.createdAt}` : ''}`);
+                return [
+                    'The library is shared across projects: check the source and look at the asset before using it, and never use it instead of a picture cut from the reference of this task.',
+                    ...lines,
+                ].join('\n');
             }
             case 'asset_use': {
                 const asset = await library.asset_use({

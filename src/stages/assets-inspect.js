@@ -207,10 +207,12 @@ export async function lookAtAssets({
     }
     if (!candidates.length) return empty;
 
-    // The library first: it is free, and it knows what the other systems of the house have
-    // already drawn. The look of the model is a paid turn, and it is needed only when the
-    // library has nothing to say.
-    const library = await lookInLibrary({ config, root, vectors, pictures });
+    // A run with cut-outs of the reference has reference-derived graphics. The shared
+    // library may hold old assets of other projects with the same words ("chess piece",
+    // "badge"): they must not replace the cut-out of this reference.
+    const library = pictures.length
+        ? { found: [], warnings: [] }
+        : await lookInLibrary({ config, root, vectors, pictures });
     warnings.push(...library.warnings);
     const inLibrary = library.found;
 
